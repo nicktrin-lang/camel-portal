@@ -321,7 +321,10 @@ export default function OutreachPage() {
 
   // Engagement stats — exclude your own nicktrin+ test addresses, which otherwise
   // inflate the numbers.
-  const realProspects   = prospects.filter(p => !isTestAddress(p.email));
+  // Scoped to the selected country, so each market has its own numbers.
+  const inCountry       = (p: Prospect) => countryFilter === "All Countries" || (p.country || "").trim().toLowerCase() === countryFilter.toLowerCase();
+  const countryProspects = prospects.filter(inCountry);
+  const realProspects   = countryProspects.filter(p => !isTestAddress(p.email));
   const sentCount       = realProspects.filter(p => p.sent_at).length;
   const deliveredCount  = realProspects.filter(p => p.delivered_at).length;
   const openCount       = realProspects.filter(p => p.opened_at).length;
@@ -362,7 +365,7 @@ export default function OutreachPage() {
     .filter(p => statusFilter === "all" || p.status === statusFilter)
     .filter(p => countryFilter === "All Countries" || (p.country || "").toLowerCase() === countryFilter.toLowerCase());
 
-  const counts = prospects.reduce((acc, p) => {
+  const counts = countryProspects.reduce((acc, p) => {
     acc[p.status] = (acc[p.status] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
@@ -374,7 +377,7 @@ export default function OutreachPage() {
     if (c) acc[c] = (acc[c] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
-  const countryOptions = ["All Countries", ...Object.keys(countryCounts).sort((a, b) => a.localeCompare(b))];
+  const countryOptions = ["All Countries", ...Object.keys(countryCounts).sort((a, b) => countryCounts[b] - countryCounts[a] || a.localeCompare(b))];
 
   const remaining     = Math.max(0, DAILY_LIMIT - sentToday);
   const pendingInView = filtered.filter(p => p.status === "pending" && !p.unsubscribed).length;
@@ -451,7 +454,21 @@ export default function OutreachPage() {
 
       <AutoSendPanel dailyLimit={DAILY_LIMIT} />
 
-      <CampaignsPanel />
+      {/* Country switcher: every number below (campaigns, stats, the list) is for this country */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs font-black uppercase tracking-widest text-black/40">Country</span>
+        {countryOptions.map(c => (
+          <button
+            key={c}
+            onClick={() => setCountryFilter(c)}
+            className={["px-3 py-1.5 text-xs font-black transition-all", (countryOptions.includes(countryFilter) ? countryFilter : "All Countries") === c ? "bg-black text-white" : "border border-black/15 bg-white text-black/60 hover:border-black/40"].join(" ")}
+          >
+            {c === "All Countries" ? "All" : c} <span className="font-semibold opacity-50">{(c === "All Countries" ? prospects.length : countryCounts[c]).toLocaleString("en-GB")}</span>
+          </button>
+        ))}
+      </div>
+
+      <CampaignsPanel country={countryFilter === "All Countries" ? null : countryFilter} />
 
       {/* CSV result */}
       {csvResult && (
@@ -580,7 +597,7 @@ export default function OutreachPage() {
           className={["border p-3 text-left transition-all", statusFilter === "all" && engagementFilter === "all" ? "border-black ring-2 ring-black" : "border-black/10 bg-white hover:border-black/30"].join(" ")}
         >
           <p className="text-xs font-black uppercase tracking-widest text-black/40">All</p>
-          <p className="mt-1 text-2xl font-black text-black">{prospects.length}</p>
+          <p className="mt-1 text-2xl font-black text-black">{countryProspects.length}</p>
         </button>
         {STATUS_OPTIONS.map(s => (
           <button
@@ -593,22 +610,6 @@ export default function OutreachPage() {
             <p className="mt-1 text-2xl font-black text-black">{s === "onboarded" ? onboardedCount : (counts[s] || 0)}</p>
           </button>
         ))}
-      </div>
-
-      {/* Country filter — options auto-derived from the data so none are missed */}
-      <div className="flex flex-wrap gap-3 items-center">
-        <span className="text-xs font-black uppercase tracking-widest text-black/40">Filter by country:</span>
-        <select
-          value={countryOptions.includes(countryFilter) ? countryFilter : "All Countries"}
-          onChange={e => setCountryFilter(e.target.value)}
-          className="border border-black/15 bg-white px-3 py-1.5 text-xs font-black text-black outline-none focus:border-black cursor-pointer"
-        >
-          {countryOptions.map(c => (
-            <option key={c} value={c}>
-              {c === "All Countries" ? `All Countries (${prospects.length})` : `${c} (${countryCounts[c]})`}
-            </option>
-          ))}
-        </select>
       </div>
 
       {/* Active filter indicator */}
