@@ -16,9 +16,9 @@ export const DAILY_LIMIT = 50;
  *  six languages, so /admin/outreach can show what each version said and how it did.
  *  CHANGING THE COPY? Give it a new id (and name), or its results mix with the old version's. */
 export const OUTREACH_CAMPAIGN = {
-  id:          "2026-11-founder-note",
-  name:        "Founder note: nearest airport",
-  description: "Short note signed by Nicholas. Opens with the office's distance to the nearest airport (or the town), delivery wherever the customer chooses, free to join, no commission mention. Button: See how it works.",
+  id:          "2026-11-founder-note-v2",
+  name:        "Founder note: nearest airport (v2, Italian polished)",
+  description: "Short note signed by Nicholas. Opens with the office's distance to the nearest airport (or the town), delivery wherever the customer chooses, free to join, no commission mention. Button: See how it works. v2: same as v1 except three Italian wording fixes (al banco, e riceverla, un suo addetto), made before the first Italian send.",
 };
 
 /** Outreach is sent from a noreply@ address, so without an explicit Reply-To an
@@ -311,10 +311,10 @@ export async function generateEmail(prospect: {
       greeting: contactFirst ? `<p>Buongiorno ${contactFirst},</p>` : `<p>Buongiorno,</p>`,
       body: `
     ${airport
-      ? `<p>La sua sede è a ${km} km ${ap ? `dall'aeroporto di ${esc(ap)}` : "dall'aeroporto più vicino"} (${iata}), quindi sa bene che la maggior parte dei viaggiatori fa ancora la fila a un banco per ritirare l'auto a noleggio.</p>
-    <p>Camel Global permette a questi viaggiatori di prenotare un'auto consegnata dove preferiscono: agli arrivi, in hotel o a qualsiasi altro indirizzo. Lei riceve la richiesta di prenotazione e propone il suo prezzo; se il cliente accetta, il suo autista gli consegna le chiavi. L'iscrizione è gratuita.</p>`
+      ? `<p>La sua sede è a ${km} km ${ap ? `dall'aeroporto di ${esc(ap)}` : "dall'aeroporto più vicino"} (${iata}), quindi sa bene che la maggior parte dei viaggiatori fa ancora la fila al banco per ritirare l'auto a noleggio.</p>
+    <p>Camel Global permette a questi viaggiatori di prenotare un'auto e riceverla dove preferiscono: agli arrivi, in hotel o a qualsiasi altro indirizzo. Lei riceve la richiesta di prenotazione e propone il suo prezzo; se il cliente accetta, un suo addetto gli consegna le chiavi. L'iscrizione è gratuita.</p>`
       : `<p>Scrivo alle società di autonoleggio ${city ? `di ${city}` : "della sua zona"}.</p>
-    <p>Camel Global permette ai viaggiatori di prenotare un'auto a noleggio consegnata dove preferiscono (in aeroporto, in hotel o a qualsiasi altro indirizzo) invece di fare la fila a un banco. Lei riceve la richiesta di prenotazione e propone il suo prezzo; se il cliente accetta, il suo autista gli consegna le chiavi. L'iscrizione è gratuita.</p>`}
+    <p>Camel Global permette ai viaggiatori di prenotare un'auto a noleggio e riceverla dove preferiscono (in aeroporto, in hotel o a qualsiasi altro indirizzo) invece di fare la fila al banco. Lei riceve la richiesta di prenotazione e propone il suo prezzo; se il cliente accetta, un suo addetto gli consegna le chiavi. L'iscrizione è gratuita.</p>`}
     <p>Bastano due minuti per vedere come funziona:</p>
     ${btn("Scopra come funziona")}
     <p>Nicholas Trinnaman<br/>Fondatore, Camel Global</p>`,
