@@ -34,7 +34,8 @@ const COLS: { key: keyof Counts; label: string; rate?: boolean; title?: string }
   { key: "unsubscribed",   label: "Unsub",         rate: true },
 ];
 
-export default function CampaignsPanel() {
+/** country: show only that country's results (null = all countries). */
+export default function CampaignsPanel({ country = null }: { country?: string | null }) {
   const [data, setData]       = useState<{ campaigns: Campaign[]; current_campaign_id?: string; setup_needed?: boolean } | null>(null);
   const [error, setError]     = useState<string | null>(null);
   const [open, setOpen]       = useState(false);
@@ -50,6 +51,15 @@ export default function CampaignsPanel() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  // For one country, each campaign's numbers are its row for that country, and campaigns
+  // never sent there are left out.
+  const shown: Campaign[] = !data ? [] : !country ? data.campaigns : data.campaigns.flatMap((c) => {
+    const row = c.by_country.find((r) => r.country.toLowerCase() === country.toLowerCase());
+    if (!row || row.sent === 0) return [];
+    const { country: _c, ...totals } = row;
+    return [{ ...c, totals, by_country: [row] }];
+  });
+
   if (error) return <div className="border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">Campaigns: {error}</div>;
   if (!data) return null;
 
@@ -57,10 +67,10 @@ export default function CampaignsPanel() {
     <div className="border border-black/10 bg-white">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 p-4 text-left">
         <div>
-          <p className="text-sm font-black text-black">Campaigns <span className="font-semibold text-black/50">· each version of the email, what it said and how it did</span></p>
+          <p className="text-sm font-black text-black">Campaigns{country ? ` in ${country}` : ""} <span className="font-semibold text-black/50">· each version of the email, what it said and how it did</span></p>
           {data.setup_needed && <p className="mt-1 text-xs font-semibold text-[#c25e00]">Not set up yet: run OUTREACH_CAMPAIGNS_SCHEMA.sql, then npm run outreach:campaigns-backfill.</p>}
         </div>
-        <span className="shrink-0 text-sm font-black text-black/40">{open ? "Hide" : `Show ${data.campaigns.length}`}</span>
+        <span className="shrink-0 text-sm font-black text-black/40">{open ? "Hide" : `Show ${shown.length}`}</span>
       </button>
 
       {open && !data.setup_needed && (
@@ -74,7 +84,10 @@ export default function CampaignsPanel() {
                 </tr>
               </thead>
               <tbody>
-                {[...data.campaigns].reverse().map((c) => (
+                {shown.length === 0 && (
+                  <tr><td colSpan={COLS.length + 1} className="py-3 text-sm font-semibold text-black/40">No emails sent{country ? ` in ${country}` : ""} yet.</td></tr>
+                )}
+                {[...shown].reverse().map((c) => (
                   <CampaignRow key={c.id} c={c} current={c.id === data.current_campaign_id}
                     expanded={expanded === c.id} onToggle={() => setExpanded((e) => (e === c.id ? null : c.id))} onSaved={load} />
                 ))}
