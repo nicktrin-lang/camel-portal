@@ -27,6 +27,19 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
+## 📊 Daily numbers email (2 Dec 2026, PR pending)
+`/api/cron/daily-numbers` (06:00 UTC) emails yesterday's numbers (a Madrid day) to `CAMEL_ADMIN_EMAILS`:
+customers + requests (incl. requests with **no partner in range** = lost demand), bookings, money per
+currency (stored values only), partners (live via `computeLiveReadiness`), outreach, countries.
+Admin and nicktrin+ accounts are excluded. Built in `lib/portal/dailyNumbers.ts`.
+Preview: `curl -H "Authorization: Bearer $CRON_SECRET" "https://portal.camel-global.com/api/cron/daily-numbers?preview=1"`.
+**No site visitor counts yet:** visits only go to GA4 (consent-gated). A first-party cookieless
+counter is a possible follow-up.
+
+## 🇮🇹 Outreach: Italy started 1 Dec 2026
+Italian copy polished (#166, campaign `2026-11-founder-note-v2`); per-country switcher on
+/admin/outreach (#167). Spain's queue is empty; ~1,150 Italian prospects queued.
+
 ## 📬 Outreach campaigns: each email version + its results (PR #163, MERGED + LIVE 22 Nov 2026)
 Schema applied, backfill run (2,205 sends: 1,450 founding-partner, 755 founder-note), panel
 checked on production. Payout cron path fixed the same day (PR #164, live: `/api/cron/monthly-payout`
