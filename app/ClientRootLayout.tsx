@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import GoogleAnalyticsPageView from "@/app/components/GoogleAnalytics";
 import CookieBanner from "@/app/components/CookieBanner";
+import VisitBeacon from "@/app/components/VisitBeacon";
 import ChatWidget from "@/app/components/ChatWidget";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageContext";
 
@@ -32,6 +33,7 @@ function PortalInner({ children }: { children: React.ReactNode }) {
     <>
       <GoogleAnalyticsPageView />
       <CookieBanner />
+      <VisitBeacon />
       <main className="flex-1">{children}</main>
       {isLoggedIn && (
         <ChatWidget key={locale} getToken={getToken} apiPath="/api/chat" locale={locale as "en" | "es"} />

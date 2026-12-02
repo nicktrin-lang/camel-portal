@@ -63,6 +63,17 @@ export default function PartnerCookiesPage() {
               <p className="text-sm font-bold text-black/40 mt-1">{t("cookies.s2.analytics.expires")}</p>
             </div>
           </div>
+
+          <div className="mt-4 overflow-hidden">
+            <div className="bg-black px-5 py-3 flex items-center gap-3">
+              <span className="inline-block bg-white px-3 py-0.5 text-xs font-black text-black">{t("cookies.s2.counter.badge")}</span>
+              <span className="text-sm font-bold text-white">{t("cookies.s2.counter.status")}</span>
+            </div>
+            <div className="bg-[#f0f0f0] px-5 py-4">
+              <p className="text-sm font-black text-black">{t("cookies.s2.counter.title")}</p>
+              <p className="text-sm font-bold text-black/60 mt-1">{t("cookies.s2.counter.body")}</p>
+            </div>
+          </div>
         </div>
 
         <div className="bg-white p-8">

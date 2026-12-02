@@ -68,6 +68,41 @@ function tally(values: string[]) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
 
+// ── Visitors (site_visits, SITE_VISITS_SCHEMA.sql) ──
+// `visitor` is a per-day hash, so a person is one visitor per day: "last 7 days" is visitors
+// per day, not unique people across the week.
+export function visitorStats(rows: any[], start: Date, end: Date, last7: string[]) {
+  const day = rows.filter((r) => within(r.created_at, start, end)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const first = new Map<string, any>();
+  const mobile = new Set<string>(), signedIn = new Set<string>();
+  for (const r of day) {
+    if (!first.has(r.visitor)) first.set(r.visitor, r);
+    if (r.mobile) mobile.add(r.visitor);
+    if (r.signed_in) signedIn.add(r.visitor);
+  }
+  const firsts = [...first.values()];
+  const top = (vals: (string | null)[], n = 6) => tally(vals.filter((v): v is string => !!v)).slice(0, n);
+  return {
+    visitors: first.size,
+    pageViews: day.length,
+    mobile: mobile.size,
+    signedIn: signedIn.size,
+    perDay: last7.map((d) => ({ day: d, n: new Set(rows.filter((r) => madridYmd(new Date(r.created_at)) === d).map((r) => r.visitor)).size })),
+    countries: top(firsts.map((r) => r.country)),
+    firstPage: top(firsts.map((r) => r.path)),
+    language: top(firsts.map((r) => r.locale)),
+    referrers: top(firsts.map((r) => r.referrer)),
+  };
+}
+async function readVisits(db: Db, from: Date, to: Date) {
+  try {
+    return await readAll(db, "site_visits", "id, site, visitor, path, locale, country, mobile, signed_in, referrer, created_at",
+      (q) => q.gte("created_at", from.toISOString()).lt("created_at", to.toISOString()));
+  } catch {
+    return null; // SITE_VISITS_SCHEMA.sql not applied yet
+  }
+}
+
 export type DailyNumbers = Awaited<ReturnType<typeof computeDailyNumbers>>;
 
 /** Numbers for one Madrid calendar day (default: yesterday). */
@@ -93,6 +128,7 @@ export async function computeDailyNumbers(db: Db, day?: string) {
     readAll(db, "outreach_sends", "id, prospect_id, sent_at, delivered_at, opened_at, clicked_at, last_click_user_agent, bounced_at, complained_at", (q) => q.gte("sent_at", weekStart.toISOString())),
     db.from("outreach_autosend").select("enabled").eq("id", 1).maybeSingle().then((r: any) => r.data),
   ]);
+  const visits = await readVisits(db, weekStart, end);
 
   // Leave out Camel's own accounts.
   const adminIds = new Set(admins.map((a: any) => a.id));
@@ -133,6 +169,10 @@ export async function computeDailyNumbers(db: Db, day?: string) {
 
   return {
     day: ymd,
+    visitors: visits && {
+      customer: visitorStats(visits.filter((v) => v.site === "customer"), start, end, last7),
+      portal: visitorStats(visits.filter((v) => v.site === "portal"), start, end, last7),
+    },
     customers: {
       new: realCustomers.filter((c) => within(c.created_at, start, end)).length,
       week: realCustomers.filter((c) => within(c.created_at, weekStart, end)).length,
@@ -205,7 +245,7 @@ function tile(value: string | number, label: string) {
     <div style="font-size:13px;color:#555;margin-top:4px">${esc(label)}</div></div></td>`;
 }
 function section(title: string, rows: [string, string | number, boolean?][]) {
-  return `<h2 style="margin:28px 0 6px;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:${ORANGE};font-weight:800">${esc(title)}</h2>
+  return `${title ? `<h2 style="margin:28px 0 6px;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:${ORANGE};font-weight:800">${esc(title)}</h2>` : ""}
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">
     ${rows.map(([label, value, warn]) => `<tr>
       <td style="border-top:1px solid #eee;padding:9px 0;font-size:15px;color:#333">${esc(label)}</td>
@@ -214,6 +254,22 @@ function section(title: string, rows: [string, string | number, boolean?][]) {
   </table>`;
 }
 const list = (pairs: [string, number][], empty = "None") => (pairs.length ? pairs.map(([k, n]) => [k, n] as [string, number]) : [[empty, "–"] as [string, string]]);
+
+const perDayLine = (d: { day: string; n: number }[]) => d.map((x) => `${x.day.slice(8)}: ${x.n}`).join(" · ");
+const sub = (title: string) => `<p style="margin:14px 0 2px;font-size:13px;font-weight:700;color:#888">${esc(title)}</p>`;
+function visitorBlock(title: string, v: ReturnType<typeof visitorStats>) {
+  const pairs = (p: [string, number][]) => (p.length ? p : [["None", 0] as [string, number]]);
+  return section(title, [
+    ["Unique visitors", v.visitors],
+    ["Page views", v.pageViews],
+    ["On mobile", v.mobile],
+    ["Signed in while visiting", v.signedIn],
+    ["Visitors per day, last 7 days", perDayLine(v.perDay)],
+  ]) + (v.visitors ? `${sub("Countries")}${section("", pairs(v.countries))}${sub("First page seen")}${section("", pairs(v.firstPage))}${sub("Site language")}${section("", pairs(v.language))}${v.referrers.length ? `${sub("Came from")}${section("", v.referrers)}` : ""}` : "");
+}
+function visitorSections(v: NonNullable<DailyNumbers["visitors"]>) {
+  return visitorBlock("Visitors: camel-global.com (real people, no bots)", v.customer) + visitorBlock("Visitors: portal (real people, no bots)", v.portal);
+}
 
 export function renderDailyNumbersEmail(n: DailyNumbers, logoUrl: string) {
   const dayLabel = new Date(`${n.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -232,8 +288,10 @@ export function renderDailyNumbersEmail(n: DailyNumbers, logoUrl: string) {
     <h1 style="margin:0;font-size:26px;color:#111">Your daily numbers</h1>
     <p style="margin:8px 0 22px;color:#666;font-size:15px">${esc(dayLabel)} (Madrid time). Admin and test accounts are not counted.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-      ${tile(n.requests.new, "Requests")}${tile(n.bookings.new, "Bookings")}${tile(n.partners.live, "Live partners")}${tile(o.sent, "Outreach sent")}
+      ${tile(n.visitors ? n.visitors.customer.visitors : "–", "Visitors")}${tile(n.requests.new, "Requests")}${tile(n.bookings.new, "Bookings")}${tile(n.partners.live, "Live partners")}
     </tr></table>
+
+    ${n.visitors ? visitorSections(n.visitors) : section("Visitors", [["Not set up yet: run SITE_VISITS_SCHEMA.sql", "–"]])}
 
     ${section("Customers (camel-global.com)", [
       ["New customer accounts", n.customers.new],
