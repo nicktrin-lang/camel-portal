@@ -255,109 +255,152 @@ function section(title: string, rows: [string, string | number, boolean?][]) {
 }
 const list = (pairs: [string, number][], empty = "None") => (pairs.length ? pairs.map(([k, n]) => [k, n] as [string, number]) : [[empty, "–"] as [string, string]]);
 
-const perDayLine = (d: { day: string; n: number }[]) => d.map((x) => `${x.day.slice(8)}: ${x.n}`).join(" · ");
+/** site_visits started recording on this Madrid day; earlier days show "–", not 0. */
+const VISITS_STARTED = "2026-12-02";
 const sub = (title: string) => `<p style="margin:14px 0 2px;font-size:13px;font-weight:700;color:#888">${esc(title)}</p>`;
-function visitorBlock(title: string, v: ReturnType<typeof visitorStats>) {
+const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+
+/** Seven columns, one per day: the number, an orange bar scaled to the week's best day, the date. */
+function weekChart(title: string, days: { day: string; n: number }[], countedFrom?: string) {
+  const counted = (d: string) => !countedFrom || d >= countedFrom;
+  const max = Math.max(1, ...days.filter((d) => counted(d.day)).map((d) => d.n));
+  const cells = days.map((d, i) => {
+    const last = i === days.length - 1;
+    const h = counted(d.day) ? Math.max(3, Math.round((d.n / max) * 56)) : 0;
+    return `<td valign="bottom" style="width:14%;text-align:center;padding:0 3px">
+      <div style="font-size:15px;font-weight:800;color:${counted(d.day) ? "#111" : "#bbb"}">${counted(d.day) ? d.n : "–"}</div>
+      <div style="height:${60 - h}px;line-height:0;font-size:0">&nbsp;</div>
+      <div style="height:${h}px;line-height:0;font-size:0;background:${last ? ORANGE : "#ffc999"};border-radius:4px 4px 0 0">&nbsp;</div>
+      <div style="border-top:1px solid #ddd;padding-top:6px;font-size:12px;color:${last ? "#111" : "#888"};font-weight:${last ? 700 : 400};line-height:1.3">${weekday(d.day)}<br/>${Number(d.day.slice(8))}</div>
+    </td>`;
+  }).join("");
+  const note = countedFrom && days.some((d) => !counted(d.day))
+    ? `<p style="margin:6px 0 0;font-size:12px;color:#999">Visitor counting started on ${new Date(`${countedFrom}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}, so earlier days show –.</p>` : "";
+  return `${sub(title)}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #eee;padding-top:10px"><tr>${cells}</tr></table>${note}`;
+}
+
+function visitorBlock(v: ReturnType<typeof visitorStats>, day: string) {
+  if (day < VISITS_STARTED) {
+    return section("Visitors (real people, no bots)", [["Not counted yet: counting started on 2 Dec 2026", "–"]]);
+  }
   const pairs = (p: [string, number][]) => (p.length ? p : [["None", 0] as [string, number]]);
-  return section(title, [
+  return section("Visitors (real people, no bots)", [
     ["Unique visitors", v.visitors],
     ["Page views", v.pageViews],
     ["On mobile", v.mobile],
     ["Signed in while visiting", v.signedIn],
-    ["Visitors per day, last 7 days", perDayLine(v.perDay)],
-  ]) + (v.visitors ? `${sub("Countries")}${section("", pairs(v.countries))}${sub("First page seen")}${section("", pairs(v.firstPage))}${sub("Site language")}${section("", pairs(v.language))}${v.referrers.length ? `${sub("Came from")}${section("", v.referrers)}` : ""}` : "");
-}
-function visitorSections(v: NonNullable<DailyNumbers["visitors"]>) {
-  return visitorBlock("Visitors: camel-global.com (real people, no bots)", v.customer) + visitorBlock("Visitors: portal (real people, no bots)", v.portal);
+  ]) + weekChart("Visitors per day, last 7 days", v.perDay, VISITS_STARTED)
+    + (v.visitors ? `${sub("Countries")}${section("", pairs(v.countries))}${sub("First page seen")}${section("", pairs(v.firstPage))}${sub("Site language")}${section("", pairs(v.language))}${v.referrers.length ? `${sub("Came from")}${section("", v.referrers)}` : ""}` : "");
 }
 
-export function renderDailyNumbersEmail(n: DailyNumbers, logoUrl: string) {
-  const dayLabel = new Date(`${n.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const subject = `Camel daily numbers · ${dayLabel}: ${n.requests.new} request${n.requests.new === 1 ? "" : "s"}, ${n.bookings.new} booking${n.bookings.new === 1 ? "" : "s"}`;
-  const o = n.outreach;
-  const html = `<!doctype html><html><body style="margin:0;background:#f4f1ec;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">
+/** The shared frame: black header with the logo and the one site this email is about. */
+function frame(opts: { logoUrl: string; siteUrl: string; siteLabel: string; title: string; dayLabel: string; tiles: string; body: string }) {
+  return `<!doctype html><html><body style="margin:0;background:#f4f1ec;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f1ec"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px">
   <tr><td style="background:#000;border-radius:16px 16px 0 0;padding:20px 28px">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-      <td><img src="${esc(logoUrl)}" alt="Camel Global" width="150" style="display:block;width:150px;height:auto"/></td>
-      <td style="text-align:right;color:#bbb;font-size:12px;line-height:1.6">camel-global.com<br/>portal.camel-global.com</td>
+      <td><img src="${esc(opts.logoUrl)}" alt="Camel Global" width="150" style="display:block;width:150px;height:auto"/></td>
+      <td style="text-align:right;font-size:14px;line-height:1.6">
+        <a href="${esc(opts.siteUrl)}" style="color:#ffffff;text-decoration:none;font-weight:700"><span style="color:#ffffff">${esc(opts.siteLabel)}</span></a>
+      </td>
     </tr></table>
   </td></tr>
   <tr><td style="background:#fff;border-radius:0 0 16px 16px;padding:28px">
-    <h1 style="margin:0;font-size:26px;color:#111">Your daily numbers</h1>
-    <p style="margin:8px 0 22px;color:#666;font-size:15px">${esc(dayLabel)} (Madrid time). Admin and test accounts are not counted.</p>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-      ${tile(n.visitors ? n.visitors.customer.visitors : "–", "Visitors")}${tile(n.requests.new, "Requests")}${tile(n.bookings.new, "Bookings")}${tile(n.partners.live, "Live partners")}
-    </tr></table>
-
-    ${n.visitors ? visitorSections(n.visitors) : section("Visitors", [["Not set up yet: run SITE_VISITS_SCHEMA.sql", "–"]])}
-
-    ${section("Customers (camel-global.com)", [
-      ["New customer accounts", n.customers.new],
-      ["New accounts, last 7 days", n.customers.week],
-      ["Total customer accounts", n.customers.total],
-      ["Car hire requests", n.requests.new],
-      ["Requests, last 7 days", n.requests.week],
-      ["Last 7 days", n.requests.perDay.map((d) => `${d.day.slice(8)}: ${d.n}`).join(" · ")],
-      ["Requests with no partner in range", n.requests.noPartner, n.requests.noPartner > 0],
-      ["No partner in range, last 7 days", n.requests.noPartnerWeek, n.requests.noPartnerWeek > 0],
-      ["Bids from partners", n.requests.bidsReceived],
-      ["Requests that got a bid", n.requests.gotBid],
-    ])}
-
-    ${section("Bookings", [
-      ["New bookings (paid)", n.bookings.new],
-      ["Bookings, last 7 days", n.bookings.week],
-      ["Completed", n.bookings.completed],
-      ["Cancelled", n.bookings.cancelled, n.bookings.cancelled > 0],
-      ["Paid, not yet completed", n.bookings.inProgress],
-    ])}
-
-    ${section("Money", [
-      ["Charged to customers", n.money.charged],
-      ["Commission earned", n.money.commission],
-      ["Stripe fees (absorbed)", n.money.fees],
-      ["Held for bookings in progress", n.money.held],
-      ["Owed to partners (next payout)", n.money.owed],
-      ["Paid out to partners", n.money.paidOut],
-      ["Bookings on payout hold", n.money.onHold, n.money.onHold > 0],
-      ["Chargeback debt outstanding", n.money.chargebackDebt, n.money.chargebackDebt !== "0"],
-    ])}
-
-    ${section("Partners (portal)", [
-      ["New applications", n.partners.newApplications],
-      ["Approved", n.partners.approvedDay],
-      ["Waiting for approval", n.partners.pending, n.partners.pending > 0],
-      ["Approved partners", n.partners.approved],
-      ["Live (receiving requests)", n.partners.live],
-      ["Approved but not live yet", n.partners.notLive],
-      ["Stripe payouts not set up", n.partners.stripeNotReady],
-      ["New reviews", n.partners.avgRating ? `${n.partners.reviews} (avg ${n.partners.avgRating}★)` : n.partners.reviews],
-    ])}
-
-    ${section("Partner outreach", [
-      ["Auto-send", o.enabled ? "On" : "Off", !o.enabled && o.queued > 0],
-      ["Emails sent", o.sent],
-      ["Delivered", o.delivered],
-      ["Bounced", o.bounced, o.sent > 0 && o.bounced / o.sent > 0.05],
-      ["Opened", o.opened],
-      ["Clicked (likely human)", o.clicked],
-      ["Spam complaints", o.complained, o.complained > 0],
-      ["Visited the site", o.landed],
-      ["Started signup", o.signupStarted],
-      ["Signed up", o.signedUp],
-      ["Still queued", o.queued, o.queued < DAILY_LIMIT],
-    ])}
-
-    ${section("Requests by country, last 7 days", list(n.requests.byCountry))}
-    ${section("Outreach sent by country", list(o.sentByCountry, "Nothing sent"))}
-    ${section("Outreach queue by country", list(o.queuedByCountry, "Queue empty"))}
-    ${section("Approved partners by country", list(n.partners.byCountry))}
-
+    <h1 style="margin:0;font-size:26px;color:#111">${esc(opts.title)}</h1>
+    <p style="margin:8px 0 22px;color:#666;font-size:15px">${esc(opts.dayLabel)} (Madrid time). Admin and test accounts are not counted.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>${opts.tiles}</tr></table>
+    ${opts.body}
     <p style="margin:28px 0 0;font-size:12px;color:#999">Sent every morning by the Camel Global portal. Money is shown per currency and never added across currencies.</p>
   </td></tr>
 </table>
 </td></tr></table></body></html>`;
-  return { subject, html };
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const notSetUp = section("Visitors", [["Not set up yet: run SITE_VISITS_SCHEMA.sql", "–"]]);
+
+/** Two emails: one for camel-global.com (customers, bookings, money), one for the portal (partners, outreach). */
+export function renderDailyNumbersEmails(n: DailyNumbers, logoUrl: string) {
+  const dayLabel = new Date(`${n.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const short = new Date(`${n.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const counted = n.day >= VISITS_STARTED;
+  const cv = n.visitors?.customer, pv = n.visitors?.portal;
+  const o = n.outreach;
+
+  const customer = {
+    subject: `camel-global.com · ${short}: ${counted && cv ? `${plural(cv.visitors, "visitor")}, ` : ""}${plural(n.requests.new, "request")}, ${plural(n.bookings.new, "booking")}`,
+    html: frame({
+      logoUrl, siteUrl: "https://www.camel-global.com", siteLabel: "camel-global.com", title: "Customer site: daily numbers", dayLabel,
+      tiles: tile(counted && cv ? cv.visitors : "–", "Visitors") + tile(n.requests.new, "Requests") + tile(n.bookings.new, "Bookings") + tile(n.customers.new, "New customers"),
+      body: (cv ? visitorBlock(cv, n.day) : notSetUp)
+        + section("Customers & requests", [
+          ["New customer accounts", n.customers.new],
+          ["New accounts, last 7 days", n.customers.week],
+          ["Total customer accounts", n.customers.total],
+          ["Car hire requests", n.requests.new],
+          ["Requests, last 7 days", n.requests.week],
+          ["Requests with no partner in range", n.requests.noPartner, n.requests.noPartner > 0],
+          ["No partner in range, last 7 days", n.requests.noPartnerWeek, n.requests.noPartnerWeek > 0],
+          ["Bids from partners", n.requests.bidsReceived],
+          ["Requests that got a bid", n.requests.gotBid],
+        ])
+        + weekChart("Requests per day, last 7 days", n.requests.perDay)
+        + section("Bookings", [
+          ["New bookings (paid)", n.bookings.new],
+          ["Bookings, last 7 days", n.bookings.week],
+          ["Completed", n.bookings.completed],
+          ["Cancelled", n.bookings.cancelled, n.bookings.cancelled > 0],
+          ["Paid, not yet completed", n.bookings.inProgress],
+        ])
+        + section("Money", [
+          ["Charged to customers", n.money.charged],
+          ["Commission earned", n.money.commission],
+          ["Stripe fees (absorbed)", n.money.fees],
+          ["Held for bookings in progress", n.money.held],
+          ["Owed to partners (next payout)", n.money.owed],
+          ["Paid out to partners", n.money.paidOut],
+          ["Bookings on payout hold", n.money.onHold, n.money.onHold > 0],
+          ["Chargeback debt outstanding", n.money.chargebackDebt, n.money.chargebackDebt !== "0"],
+        ])
+        + section("Requests by country, last 7 days", list(n.requests.byCountry)),
+    }),
+  };
+
+  const portal = {
+    subject: `Partner portal · ${short}: ${counted && pv ? `${plural(pv.visitors, "visitor")}, ` : ""}${plural(n.partners.newApplications, "application")}, ${o.sent} outreach sent`,
+    html: frame({
+      logoUrl, siteUrl: "https://portal.camel-global.com", siteLabel: "portal.camel-global.com", title: "Partner portal: daily numbers", dayLabel,
+      tiles: tile(counted && pv ? pv.visitors : "–", "Visitors") + tile(n.partners.newApplications, "Applications") + tile(n.partners.live, "Live partners") + tile(o.sent, "Outreach sent"),
+      body: (pv ? visitorBlock(pv, n.day) : notSetUp)
+        + section("Partners", [
+          ["New applications", n.partners.newApplications],
+          ["Approved", n.partners.approvedDay],
+          ["Waiting for approval", n.partners.pending, n.partners.pending > 0],
+          ["Approved partners", n.partners.approved],
+          ["Live (receiving requests)", n.partners.live],
+          ["Approved but not live yet", n.partners.notLive],
+          ["Stripe payouts not set up", n.partners.stripeNotReady],
+          ["New reviews", n.partners.avgRating ? `${n.partners.reviews} (avg ${n.partners.avgRating}★)` : n.partners.reviews],
+        ])
+        + section("Partner outreach", [
+          ["Auto-send", o.enabled ? "On" : "Off", !o.enabled && o.queued > 0],
+          ["Emails sent", o.sent],
+          ["Delivered", o.delivered],
+          ["Bounced", o.bounced, o.sent > 0 && o.bounced / o.sent > 0.05],
+          ["Opened", o.opened],
+          ["Clicked (likely human)", o.clicked],
+          ["Spam complaints", o.complained, o.complained > 0],
+          ["Visited the site", o.landed],
+          ["Started signup", o.signupStarted],
+          ["Signed up", o.signedUp],
+          ["Still queued", o.queued, o.queued < DAILY_LIMIT],
+        ])
+        + section("Outreach sent by country", list(o.sentByCountry, "Nothing sent"))
+        + section("Outreach queue by country", list(o.queuedByCountry, "Queue empty"))
+        + section("Approved partners by country", list(n.partners.byCountry)),
+    }),
+  };
+
+  return [customer, portal];
 }

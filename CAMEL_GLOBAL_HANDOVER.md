@@ -32,6 +32,8 @@ Cargo Van · passengers up to 16. Partners are now arriving from the outreach em
 customers + requests (incl. requests with **no partner in range** = lost demand), bookings, money per
 currency (stored values only), partners (live via `computeLiveReadiness`), outreach, countries.
 Admin and nicktrin+ accounts are excluded. Built in `lib/portal/dailyNumbers.ts`.
+Split into **two emails** (customer site / partner portal) on 2 Dec. Visitor counting started
+2 Dec 2026, so earlier days show "–" rather than 0 (`VISITS_STARTED`).
 Preview: `curl -H "Authorization: Bearer $CRON_SECRET" "https://portal.camel-global.com/api/cron/daily-numbers?preview=1"`.
 **Visitors:** cookieless first-party counter on both sites (portal + customer PRs, 2 Dec) writes
 `site_visits` (`SITE_VISITS_SCHEMA.sql`, must be applied) and fills the Visitors section. Until the
