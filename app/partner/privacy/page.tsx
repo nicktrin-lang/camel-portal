@@ -124,6 +124,7 @@ export default function PartnerPrivacyPage() {
             <a href="/partner/cookies" className="text-[#ff7a00] hover:underline">{t("privacy.s7.body.link")}</a>{" "}
             {t("privacy.s7.body.end")}
           </p>
+          <p className="mt-3 text-sm font-bold text-black/70">{t("privacy.s7.counter")}</p>
         </div>
 
         <div className="bg-white p-8">

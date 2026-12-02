@@ -31,6 +31,9 @@ export async function GET(req: Request) {
     for (const address of to) {
       try { await sendEmail({ to: address, subject, html }); } catch (e: any) { failed.push(`${address}: ${e?.message || e}`); }
     }
+    // site_visits keeps about 13 months (SITE_VISITS_SCHEMA.sql).
+    await createServiceRoleSupabaseClient().from("site_visits").delete()
+      .lt("created_at", new Date(Date.now() - 400 * 86_400_000).toISOString()).then(() => {}, () => {});
     return NextResponse.json({ ok: failed.length === 0, day: numbers.day, sent: to.length - failed.length, failed });
   } catch (e: any) {
     console.error("daily-numbers:", e);
