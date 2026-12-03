@@ -140,6 +140,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ClientRootLayout fontClass={font.variable}>
           {children}
         </ClientRootLayout>
+        {/* Cloudflare Web Analytics: cookieless visit counts for every page, signed-in ones
+            included, read nightly by the Pulse dashboard. Production host only, like GA. */}
+        {gaId && (
+          <script defer src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon='{"token": "d2ff08c1d85b44f69bdc05bbcec706dd"}' />
+        )}
       </body>
     </html>
   );

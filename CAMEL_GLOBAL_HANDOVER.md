@@ -39,6 +39,14 @@ Preview: `curl -H "Authorization: Bearer $CRON_SECRET" "https://portal.camel-glo
 `site_visits` (`SITE_VISITS_SCHEMA.sql`, must be applied) and fills the Visitors section. Until the
 SQL runs, the email says "Not set up yet". Privacy + cookie pages (both repos) describe it.
 
+## ☁️ Cloudflare Web Analytics on the portal (3 Dec 2026, PR pending)
+Requested by the Pulse (SEO dashboard) session: GA4 saw only 41 portal sessions 2–29 Nov. Beacon added in
+`app/layout.tsx` for the production host. Why GA4 undercounts: the tag IS on every page and SPA route
+changes ARE sent (`GoogleAnalytics.tsx`), but consent mode defaults `analytics_storage` to denied and
+only the cookie banner's Accept grants it. Visitors who decline or ignore the banner never appear in
+GA4 reports (too little traffic for Google's modelling). Our own `site_visits` counter and Cloudflare
+both count without consent.
+
 ## ✉️ Outreach pre-send email check + country dropdown (3 Dec 2026, PR pending)
 Italy's first sends bounced ~20% (Resend/Gmail start to penalise at ~4–5%). `lib/outreach/checkEmail.ts`
 now checks every address before it's sent (inside `sendToProspect`) and on directory "Add to outreach":

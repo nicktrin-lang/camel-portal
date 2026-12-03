@@ -1611,6 +1611,7 @@
   "cookies.s2.counter.status": "Always on, nothing is stored on your device",
   "cookies.s2.counter.title": "Our own visit counter",
   "cookies.s2.counter.body": "We count page views ourselves so we know how many people visit. Nothing is stored on your device. For each page view we record the page, the site language, your country, whether you're on a mobile and whether you're signed in, with a code that changes every day and can't identify you or be turned back into your IP address. We don't keep your IP address. These records are deleted after about 13 months.",
+  "cookies.s2.counter.cloudflare": "We also use Cloudflare Web Analytics, which counts visits without cookies or fingerprinting and stores nothing on your device.",
   "cookies.s3.title": "How to manage your preferences",
   "cookies.s3.intro": "When you first visit the site, a banner at the bottom of the screen lets you accept all cookies or reject non-essential ones. If you change your mind:",
   "cookies.s3.item1": "Clear your browser's local storage for portal.camel-global.com and the banner will reappear",

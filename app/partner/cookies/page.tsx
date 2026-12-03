@@ -72,6 +72,7 @@ export default function PartnerCookiesPage() {
             <div className="bg-[#f0f0f0] px-5 py-4">
               <p className="text-sm font-black text-black">{t("cookies.s2.counter.title")}</p>
               <p className="text-sm font-bold text-black/60 mt-1">{t("cookies.s2.counter.body")}</p>
+              <p className="text-sm font-bold text-black/60 mt-2">{t("cookies.s2.counter.cloudflare")}</p>
             </div>
           </div>
         </div>

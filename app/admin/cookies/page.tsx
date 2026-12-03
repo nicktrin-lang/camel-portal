@@ -75,6 +75,7 @@ export default function AdminCookiesPage() {
             <div className="bg-[#f0f0f0] px-5 py-4">
               <p className="text-sm font-black text-black">Our own visit counter</p>
               <p className="text-sm font-bold text-black/60 mt-1">We count page views ourselves so we know how many people visit. Nothing is stored on your device. For each page view we record the page, the site language, your country, whether you&apos;re on a mobile and whether you&apos;re signed in, with a code that changes every day and can&apos;t identify you or be turned back into your IP address. We don&apos;t keep your IP address. These records are deleted after about 13 months.</p>
+              <p className="text-sm font-bold text-black/60 mt-2">We also use Cloudflare Web Analytics, which counts visits without cookies or fingerprinting and stores nothing on your device.</p>
             </div>
           </div>
         </div>
