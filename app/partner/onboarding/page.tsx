@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { FLEET_CATEGORIES } from "@/app/components/portal/fleetCategories";
 import { useTranslation } from "@/lib/i18n/useTranslation";
+import CountrySelect from "@/app/components/portal/CountrySelect";
+import { canonicalCountryName, isCanonicalCountry } from "@/lib/portal/countryCanonical";
 import StripeActionNeeded, { stripeNeedsAction } from "@/app/components/partner/StripeActionNeeded";
 
 const MapPicker = dynamic(() => import("../profile/MapPicker"), { ssr: false });
@@ -214,7 +216,7 @@ function StepLocation({ profile, onDone }: { profile: Profile | null; onDone: ()
     if (r.address_line1) setAddr1(r.address_line1);
     setAddr2(r.address_line2 ?? ""); setTown(r.town ?? ""); setCity(r.city ?? "");
     setProvince(r.province ?? ""); setPostcode(r.postcode ?? "");
-    if (r.country) setCountry(r.country);
+    if (r.country) setCountry(canonicalCountryName(r.country));
   }
 
   async function handleMapPick(newLat: number, newLng: number) {
@@ -226,14 +228,14 @@ function StepLocation({ profile, onDone }: { profile: Profile | null; onDone: ()
         if (json.address_line1) setAddr1(json.address_line1);
         setAddr2(json.address_line2 ?? ""); setTown(json.town ?? ""); setCity(json.city ?? "");
         setProvince(json.province ?? ""); setPostcode(json.postcode ?? "");
-        if (json.country) setCountry(json.country);
+        if (json.country) setCountry(canonicalCountryName(json.country));
       }
     } catch {} finally { setGeocoding(false); }
   }
 
   async function save() {
     if (!addr1.trim()) { setError(t("onboarding.location.err.addr1")); return; }
-    if (!country.trim()) { setError(t("onboarding.location.err.country")); return; }
+    if (!isCanonicalCountry(country)) { setError(t("onboarding.location.err.country")); return; }
     setSaving(true); setError("");
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -243,7 +245,7 @@ function StepLocation({ profile, onDone }: { profile: Profile | null; onDone: ()
         user_id: user.id, company_name: existing?.company_name ?? "", contact_name: existing?.contact_name ?? null,
         base_address: fullAddress, base_address1: addr1, base_address2: addr2 || null,
         base_town: town || null, base_city: city || null, base_province: province || null,
-        base_postcode: postcode || null, base_country: country, base_lat: lat, base_lng: lng,
+        base_postcode: postcode || null, base_country: canonicalCountryName(country), base_lat: lat, base_lng: lng,
         service_radius_km: radius,
       }, { onConflict: "user_id" });
       if (e) throw new Error(e.message);
@@ -274,7 +276,11 @@ function StepLocation({ profile, onDone }: { profile: Profile | null; onDone: ()
           <FieldInput label={t("onboarding.location.city")} value={city} onChange={setCity} placeholder={t("onboarding.location.city.placeholder")} />
           <FieldInput label={t("onboarding.location.province")} value={province} onChange={setProvince} placeholder={t("onboarding.location.province.placeholder")} />
           <FieldInput label={t("onboarding.location.postcode")} value={postcode} onChange={setPostcode} placeholder={t("onboarding.location.postcode.placeholder")} />
-          <div className="sm:col-span-2"><FieldInput label={t("onboarding.location.country")} value={country} onChange={setCountry} placeholder={t("onboarding.location.country.placeholder")} required /></div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-black uppercase tracking-widest text-black mb-1.5">{t("onboarding.location.country")}<span className="text-red-500 ml-0.5">*</span></label>
+            <CountrySelect value={country} onChange={setCountry} placeholder={t("onboarding.location.country.placeholder")}
+              className="w-full border border-black/10 bg-[#f0f0f0] px-4 py-3 text-sm font-bold outline-none focus:border-black" />
+          </div>
         </div>
         <div className="border border-black/10 bg-[#f0f0f0] p-5">
           <h3 className="text-sm font-black uppercase tracking-widest text-black mb-3">{t("onboarding.location.radiusTitle")}</h3>
