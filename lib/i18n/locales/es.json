@@ -1611,6 +1611,7 @@
   "cookies.s2.counter.status": "Siempre activo, no se guarda nada en su dispositivo",
   "cookies.s2.counter.title": "Nuestro propio contador de visitas",
   "cookies.s2.counter.body": "Contamos las páginas vistas nosotros mismos para saber cuántas personas nos visitan. No se guarda nada en su dispositivo. Por cada página vista registramos la página, el idioma del sitio, su país, si usa un móvil y si ha iniciado sesión, junto con un código que cambia cada día y que no permite identificarle ni recuperar su dirección IP. No guardamos su dirección IP. Estos registros se eliminan al cabo de unos 13 meses.",
+  "cookies.s2.counter.cloudflare": "También usamos Cloudflare Web Analytics, que cuenta las visitas sin cookies ni huellas digitales y no guarda nada en su dispositivo.",
   "cookies.s3.title": "Cómo gestionar tus preferencias",
   "cookies.s3.intro": "Cuando visitas el sitio por primera vez, un banner en la parte inferior de la pantalla te permite aceptar todas las cookies o rechazar las no esenciales. Si cambias de opinión:",
   "cookies.s3.item1": "Borra el almacenamiento local de tu navegador para portal.camel-global.com y el banner reaparecerá",
