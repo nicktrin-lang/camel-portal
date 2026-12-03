@@ -156,6 +156,7 @@ export default function OutreachDirectoryPage() {
       if (!res.ok) throw new Error(json?.error || "Failed to add");
       const parts = [`${n(json.added)} added to Partner Outreach`];
       if (json.linked) parts.push(`${n(json.linked)} were already there and are now linked`);
+      if (json.undeliverable) parts.push(`${n(json.undeliverable)} skipped as undeliverable (dead domain or no mail server)`);
       setMessage({ ok: true, text: json.message || parts.join(" · ") });
       setSelected(new Set());
       await load();

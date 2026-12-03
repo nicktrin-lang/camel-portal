@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireDirectoryAdmin as requireAdmin } from "@/lib/outreach/requireDirectoryAdmin";
+import { checkEmail, type DomainCache } from "@/lib/outreach/checkEmail";
 
 // The outreach directory (OUTREACH_DIRECTORY_SCHEMA.sql): every car hire company found in
 // Overture Maps, with emails found on their websites. GET lists it by country; POST
 // "add" promotes rows that have an email into outreach_prospects, where the normal send
 // flow (daily limit, unsubscribe, Resend tracking) takes over. Nothing is emailed here.
+
+export const maxDuration = 60; // "add" checks each new address's domain (DNS)
 
 const PAGE_SIZE = 100;
 const MAX_ADD = 500;
@@ -105,7 +108,19 @@ export async function POST(req: Request) {
       for (const p of data ?? []) existing.set(String(p.email).toLowerCase().trim(), p.id);
     }
 
-    const toInsert = emails.filter((e) => !existing.has(e)).map((e) => {
+    // Free pre-send check on each new address. A failing one is still added, as
+    // undeliverable, so it's linked and never offered again, but it is never sent to.
+    const fresh = emails.filter((e) => !existing.has(e));
+    const verdict = new Map<string, string>(); // email -> undeliverable reason
+    const domains: DomainCache = new Map();
+    for (let i = 0; i < fresh.length; i += 25) {
+      await Promise.all(fresh.slice(i, i + 25).map(async (e) => {
+        const c = await checkEmail(e, domains);
+        if (!c.ok) verdict.set(e, c.reason);
+      }));
+    }
+
+    const toInsert = fresh.map((e) => {
       const first = byEmail.get(e)![0];
       const notes = ["Directory", first.phone, first.website].filter(Boolean).join(" · ");
       return {
@@ -115,7 +130,8 @@ export async function POST(req: Request) {
         city: first.town,
         country: prospectCountry(first.country),
         notes,
-        status: "pending",
+        status: verdict.has(e) ? "undeliverable" : "pending",
+        ...(verdict.has(e) ? { undeliverable_reason: verdict.get(e) } : {}),
       };
     });
 
@@ -136,7 +152,7 @@ export async function POST(req: Request) {
       if (error) throw error;
     }
 
-    return NextResponse.json({ added: created.size, linked: existing.size });
+    return NextResponse.json({ added: created.size - verdict.size, undeliverable: verdict.size, linked: existing.size });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Server error" }, { status: 500 });
   }

@@ -10,7 +10,7 @@ const DAILY_LIMIT = 50;
 
 const COUNTRIES = ["All Countries", "Spain", "France", "Italy", "Portugal", "Germany", "UK", "USA"];
 
-type Status = "pending" | "sent" | "bounced" | "replied" | "onboarded";
+type Status = "pending" | "sent" | "bounced" | "undeliverable" | "replied" | "onboarded";
 type EngagementFilter = "all" | "sent" | "delivered" | "opened" | "clicked" | "landed" | "signup_started" | "complained" | "onboarded" | "unsubscribed" | "forwarded";
 
 type Prospect = {
@@ -29,6 +29,7 @@ type Prospect = {
   delivered_at: string | null;
   complained_at: string | null;
   bounce_type: string | null;
+  undeliverable_reason?: string | null;
   open_count: number | null;
   click_count: number | null;
   last_click_user_agent: string | null;
@@ -64,11 +65,12 @@ const STATUS_STYLES: Record<Status, string> = {
   pending:   "bg-yellow-100 text-yellow-800",
   sent:      "bg-blue-100 text-blue-800",
   bounced:   "bg-red-100 text-red-800",
+  undeliverable: "bg-gray-200 text-gray-700",
   replied:   "bg-purple-100 text-purple-800",
   onboarded: "bg-green-100 text-green-800",
 };
 
-const STATUS_OPTIONS: Status[] = ["pending", "sent", "bounced", "replied", "onboarded"];
+const STATUS_OPTIONS: Status[] = ["pending", "sent", "bounced", "undeliverable", "replied", "onboarded"];
 
 function fmt(v?: string | null) {
   if (!v) return "—";
@@ -172,7 +174,8 @@ export default function OutreachPage() {
     loadDailyCount();
   }, [loadDailyCount]);
 
-  async function handleSend(id: string, isResend = false): Promise<boolean> {
+  // "sent", "skipped" (failed the pre-send address check: nothing sent), or "stop" (daily limit).
+  async function handleSend(id: string, isResend = false): Promise<"sent" | "skipped" | "stop"> {
     setSending(id);
     setSendResult(r => ({ ...r, [id]: undefined as any }));
     try {
@@ -182,6 +185,11 @@ export default function OutreachPage() {
         body: JSON.stringify({ prospect_id: id, resend: isResend }),
       });
       const json = await res.json();
+      if (json?.undeliverable) {
+        setSendResult(r => ({ ...r, [id]: "error" }));
+        setProspects(p => p.map(x => x.id === id ? { ...x, status: "undeliverable", undeliverable_reason: json.reason } : x));
+        return "skipped";
+      }
       if (!res.ok) {
         if (res.status === 429) throw new Error(json.error);
         throw new Error(json.error || "Send failed");
@@ -189,14 +197,14 @@ export default function OutreachPage() {
       setSendResult(r => ({ ...r, [id]: "ok" }));
       setSentToday(json.sent_today || 0);
       setProspects(p => p.map(x => x.id === id ? { ...x, status: "sent", sent_at: new Date().toISOString() } : x));
-      return true;
+      return "sent";
     } catch (e: any) {
       setSendResult(r => ({ ...r, [id]: "error" }));
       if (String(e?.message).includes("Daily limit")) {
         alert(e.message);
-        return false;
+        return "stop";
       }
-      return true;
+      return "sent"; // a failed send still used a slot
     } finally {
       setSending(null);
     }
@@ -211,17 +219,23 @@ export default function OutreachPage() {
     const pending = filtered.filter(p => p.status === "pending" && !p.unsubscribed);
     if (pending.length === 0) { alert("No pending prospects to send to."); return; }
     const toSend = pending.slice(0, remaining);
+    // Undeliverable addresses are skipped server-side; the next pending ones fill their slots.
+    const reserve = pending.slice(remaining);
     const countryNote = countryFilter !== "All Countries" ? ` in ${countryFilter}` : "";
     if (!confirm(`Send emails to ${toSend.length} prospect(s)${countryNote} today?\n\nDaily limit: ${DAILY_LIMIT} | Already sent today: ${sentToday} | Sending now: ${toSend.length}\n\nA personalised email will be sent to each company in their local language.`)) return;
 
     setBatchSending(true);
     setBatchProgress({ done: 0, total: toSend.length });
 
-    for (let i = 0; i < toSend.length; i++) {
-      const shouldContinue = await handleSend(toSend[i].id);
-      setBatchProgress({ done: i + 1, total: toSend.length });
-      if (!shouldContinue) break;
-      if (i < toSend.length - 1) await new Promise(r => setTimeout(r, 1000));
+    const queue = [...toSend, ...reserve];
+    let done = 0;
+    for (let i = 0; i < queue.length && done < toSend.length; i++) {
+      const outcome = await handleSend(queue[i].id);
+      if (outcome === "stop") break;
+      if (outcome === "skipped") continue;
+      done++;
+      setBatchProgress({ done, total: toSend.length });
+      if (done < toSend.length) await new Promise(r => setTimeout(r, 1000));
     }
 
     setBatchSending(false);
@@ -590,7 +604,7 @@ export default function OutreachPage() {
       )}
 
       {/* Status stats — with All card */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {/* All */}
         <button
           onClick={() => toggleStatusFilter("all")}
@@ -713,6 +727,9 @@ export default function OutreachPage() {
                       <select value={p.status} onChange={e => handleStatusChange(p.id, e.target.value as Status)} className={["text-xs font-black px-2 py-1 border-0 outline-none cursor-pointer", STATUS_STYLES[p.status]].join(" ")}>
                         {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
+                      {p.status === "undeliverable" && p.undeliverable_reason && (
+                        <p className="mt-1 max-w-[180px] text-[11px] font-semibold text-black/50">{p.undeliverable_reason}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs font-semibold text-black/50">{fmt(p.sent_at)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">

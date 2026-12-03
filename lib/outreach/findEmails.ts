@@ -18,11 +18,11 @@ const CONTACT_HINT =
   /contact|contacto|contato|contatti|kontakt|nous-contacter|impressum|imprint|aviso-legal|legal|mentions-legales|note-legali|about|quienes-somos|sobre-nosotros|chi-siamo|qui-sommes|ueber-uns|uber-uns|empresa/i;
 
 const EMAIL_RE = /[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)*\.[a-z]{2,24}/gi;
-const IS_EMAIL = new RegExp(`^${EMAIL_RE.source}$`, "i");
+export const IS_EMAIL = new RegExp(`^${EMAIL_RE.source}$`, "i");
 
 // Addresses that are never a business's inbox.
-const JUNK_EMAIL =
-  /(example\.|sentry|wixpress|@sentry|noreply|no-reply|donotreply|do-not-reply|@domain\.|@email\.com$|@yourdomain|@test\.|\.(png|jpe?g|gif|webp|svg|css|js)$|@2x|u00|cloudflare|godaddy|@[0-9.]+$|placeholder|privacy@|gdpr@|dpo@|abuse@|postmaster@|webmaster@)/i;
+export const JUNK_EMAIL =
+  /(example\.|sentry|wixpress|@sentry|noreply|no-reply|donotreply|do-not-reply|@domain\.|@email\.com$|@yourdomain|@yourwebsite|@yoursite|@tudominio|@tuempresa|@tuodominio|@votredomaine|@ihredomain|@test\.|\.(png|jpe?g|gif|webp|svg|css|js)$|@2x|u00|cloudflare|godaddy|@[0-9.]+$|placeholder|privacy@|gdpr@|dpo@|abuse@|postmaster@|webmaster@)/i;
 
 // Free-mail domains: acceptable (many small firms use them) but ranked below the site's own domain.
 const FREE_MAIL = /@(gmail|googlemail|hotmail|outlook|live|yahoo|ymail|icloud|me|aol|gmx|web|t-online|libero|virgilio|alice|tiscali|orange|wanadoo|free|laposte|sapo|telefonica|movistar)\./i;
