@@ -1,6 +1,7 @@
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email";
 import { AIRPORT_LABEL } from "@/lib/outreach/airportLabels";
+import { checkEmail, UndeliverableError, type DomainCache } from "@/lib/outreach/checkEmail";
 
 // Partner outreach email: copy, language, airport line, and the one function that sends it
 // to a prospect. Used by the admin send route (manual sends + test emails) and by the
@@ -135,7 +136,15 @@ export async function sentTodayCount(db: Db): Promise<number> {
 
 /** Sends the outreach email to one prospect and marks it sent. Throws if the send fails,
  *  leaving the prospect untouched. Callers check the daily limit and unsubscribes first. */
-export async function sendToProspect(db: Db, prospect: { id: string; email: string; company_name: string; contact_name?: string | null; city?: string | null; country?: string | null; notes?: string | null }) {
+export async function sendToProspect(db: Db, prospect: { id: string; email: string; company_name: string; contact_name?: string | null; city?: string | null; country?: string | null; notes?: string | null }, domainCache?: DomainCache) {
+  // Free pre-send check (lib/outreach/checkEmail.ts). A bounce costs sender reputation,
+  // so a dead domain is marked undeliverable and never sent to.
+  const check = await checkEmail(prospect.email, domainCache);
+  if (!check.ok) {
+    await markUndeliverable(db, prospect.id, check.reason);
+    throw new UndeliverableError(check.reason);
+  }
+
   const emailHtml      = await generateEmail(prospect, await nearAirportFor(db, prospect.id));
   const unsubscribeUrl = buildUnsubscribeUrl(prospect.id, prospect.country);
 
@@ -160,6 +169,15 @@ export async function sendToProspect(db: Db, prospect: { id: string; email: stri
   await recordSend(db, { prospectId: prospect.id, sentAt, locale: getLocale(prospect.country), subject: emailHtml.subject, resendId: sent?.id ?? null });
 
   return emailHtml.subject;
+}
+
+/** Takes a prospect out of the send queue for good. Needs OUTREACH_EMAIL_CHECK_SCHEMA.sql;
+ *  until that runs the status update is refused, and the address is still never sent to. */
+export async function markUndeliverable(db: Db, prospectId: string, reason: string) {
+  const { error } = await db.from("outreach_prospects")
+    .update({ status: "undeliverable", undeliverable_reason: reason })
+    .eq("id", prospectId).eq("status", "pending");
+  if (error) console.error("outreach: could not mark undeliverable", prospectId, error.message);
 }
 
 // ── Campaign record ─────────────────────────────────────────────────────────

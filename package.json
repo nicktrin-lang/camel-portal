@@ -10,6 +10,7 @@
     "directory:load": "tsx scripts/directory-load.ts",
     "directory:scan": "tsx scripts/directory-scan.ts",
     "directory:airports": "tsx scripts/directory-airports.ts",
+    "outreach:check-queue": "tsx scripts/outreach-check-queue.ts",
     "outreach:campaigns-backfill": "tsx scripts/outreach-campaigns-backfill.ts"
   },
   "dependencies": {

@@ -27,7 +27,7 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
-## 📊 Daily numbers email (2 Dec 2026, PR pending)
+## 📊 Daily numbers email (2 Dec 2026, #168–#170 MERGED)
 `/api/cron/daily-numbers` (06:00 UTC) emails yesterday's numbers (a Madrid day) to `CAMEL_ADMIN_EMAILS`:
 customers + requests (incl. requests with **no partner in range** = lost demand), bookings, money per
 currency (stored values only), partners (live via `computeLiveReadiness`), outreach, countries.
@@ -38,6 +38,19 @@ Preview: `curl -H "Authorization: Bearer $CRON_SECRET" "https://portal.camel-glo
 **Visitors:** cookieless first-party counter on both sites (portal + customer PRs, 2 Dec) writes
 `site_visits` (`SITE_VISITS_SCHEMA.sql`, must be applied) and fills the Visitors section. Until the
 SQL runs, the email says "Not set up yet". Privacy + cookie pages (both repos) describe it.
+
+## ✉️ Outreach pre-send email check + country dropdown (3 Dec 2026, PR pending)
+Italy's first sends bounced ~20% (Resend/Gmail start to penalise at ~4–5%). `lib/outreach/checkEmail.ts`
+now checks every address before it's sent (inside `sendToProspect`) and on directory "Add to outreach":
+bad syntax, placeholder/system addresses, free-mail typos, and DNS MX (no domain / no mail server /
+null MX / broken DNS). Failures become status `undeliverable` with a reason and are never sent; the
+auto-send cron and the manual batch take the next prospect so the batch stays full.
+**Needs `OUTREACH_EMAIL_CHECK_SCHEMA.sql`** (widens the status CHECK, adds `undeliverable_reason`),
+then `npm run outreach:check-queue -- --apply` to clean the existing queue (36 Italian at time of writing).
+Back-tested: would have stopped 116 of 291 past bounces (40%). The other 166 were real domains with
+a non-existent mailbox, which only a paid verifier (ZeroBounce/NeverBounce/Kickbox) can catch.
+Same PR: partner address Country fields are a dropdown (`CountrySelect`). Lemien Rent Car had typed
+"Catania" as fleet country; fixed in the DB (base_country = Italy).
 
 ## 🇮🇹 Outreach: Italy started 1 Dec 2026
 Italian copy polished (#166, campaign `2026-11-founder-note-v2`); per-country switcher on

@@ -8,6 +8,7 @@ import {
   DAILY_LIMIT, OUTREACH_FROM, OUTREACH_REPLY_TO, TEST_PROSPECTS, generateEmail, sendToProspect, sentTodayCount,
   type Locale,
 } from "@/lib/outreach/outreachEmail";
+import { UndeliverableError } from "@/lib/outreach/checkEmail";
 
 // Admin outreach sending: GET = today's count against the daily limit; POST = send one
 // prospect, or a test email in a chosen language. The email itself is built in
@@ -88,7 +89,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Prospect has unsubscribed" }, { status: 400 });
     }
 
-    const subject = await sendToProspect(db, prospect);
+    let subject: string;
+    try {
+      subject = await sendToProspect(db, prospect);
+    } catch (e) {
+      // Failed the free pre-send check: nothing was sent, and the prospect is now undeliverable.
+      if (e instanceof UndeliverableError) {
+        return NextResponse.json({ error: `Not sent: ${e.reason}`, undeliverable: true, reason: e.reason }, { status: 422 });
+      }
+      throw e;
+    }
 
     return NextResponse.json({ ok: true, subject, sent_today: sentToday + 1, remaining: Math.max(0, DAILY_LIMIT - sentToday - 1) });
   } catch (e: any) {

@@ -10,6 +10,8 @@ import { downloadPartnerTermsPDF } from "@/lib/portal/partnerTerms";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { useLanguage, Locale } from "@/lib/i18n/LanguageContext";
 import LanguageToggle from "@/lib/i18n/LanguageToggle";
+import CountrySelect from "@/app/components/portal/CountrySelect";
+import { canonicalCountryName, isCanonicalCountry } from "@/lib/portal/countryCanonical";
 import { readOutreachAttribution, sendOutreachBeacon } from "@/lib/outreachAttribution";
 
 const inputCls     = "w-full bg-[#f0f0f0] px-4 py-3 text-base font-medium text-black outline-none focus:bg-[#e8e8e8] transition-colors placeholder:text-black/40";
@@ -232,7 +234,7 @@ function Step2({ data, onChange, onNext, onBack }: { data: FormData; onChange: (
     const street = r.address_line1 || ""; const poi = r.label && r.label !== street ? r.label : "";
     const addr1  = poi ? `${poi}${street ? `, ${street}` : ""}` : (street || r.display_name.split(",")[0]);
     onChange("address1", addr1); onChange("address2", r.address_line2 || ""); onChange("city", r.city || "");
-    onChange("province", r.province || ""); onChange("postcode", r.postcode || ""); onChange("country", r.country || "Spain");
+    onChange("province", r.province || ""); onChange("postcode", r.postcode || ""); onChange("country", canonicalCountryName(r.country) || "Spain");
     onChange("addressLat", r.lat); onChange("addressLng", r.lng); search.clear(); setSelected(true);
   }
   function validate() {
@@ -240,7 +242,7 @@ function Step2({ data, onChange, onNext, onBack }: { data: FormData; onChange: (
     if (!data.address1.trim()) e.address1 = t("signup.step2.err.addr1");
     if (!data.province.trim()) e.province = t("signup.step2.err.province");
     if (!data.postcode.trim()) e.postcode = t("signup.step2.err.postcode");
-    if (!data.country.trim())  e.country  = t("signup.step2.err.country");
+    if (!isCanonicalCountry(data.country))  e.country  = t("signup.step2.err.country");
     setErrors(e); return Object.keys(e).length === 0;
   }
   return (
@@ -263,7 +265,7 @@ function Step2({ data, onChange, onNext, onBack }: { data: FormData; onChange: (
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("signup.step2.postcode")} required error={errors.postcode}><input value={data.postcode} onChange={e => onChange("postcode", e.target.value)} placeholder={t("signup.step2.postcode.placeholder")} className={inputCls} /></Field>
-          <Field label={t("signup.step2.country")} required error={errors.country}><input value={data.country} onChange={e => onChange("country", e.target.value)} placeholder={t("signup.step2.country.placeholder")} className={inputCls} /></Field>
+          <Field label={t("signup.step2.country")} required error={errors.country}><CountrySelect value={data.country} onChange={v => onChange("country", v)} placeholder={t("signup.step2.country.placeholder")} className={inputCls} /></Field>
         </div>
       </div>
       <div className="flex gap-3">
@@ -295,13 +297,13 @@ function Step3({ data, onChange, onNext, onBack }: { data: FormData; onChange: (
     const addr1  = poi ? `${poi}${street ? `, ${street}` : ""}` : (street || r.display_name.split(",")[0]);
     onChange("fleetAddress1", addr1); onChange("fleetAddress2", r.address_line2 || "");
     onChange("fleetCity", r.city || ""); onChange("fleetProvince", r.province || "");
-    onChange("fleetPostcode", r.postcode || ""); onChange("fleetCountry", r.country || "Spain");
+    onChange("fleetPostcode", r.postcode || ""); onChange("fleetCountry", canonicalCountryName(r.country) || "Spain");
     onChange("fleetLat", r.lat); onChange("fleetLng", r.lng); search.clear(); setSelected(true);
   }
   function validate() {
     const e: Partial<Record<keyof FormData, string>> = {};
     if (!data.fleetAddress1.trim()) e.fleetAddress1 = t("signup.step3.err.addr1");
-    if (!data.fleetCountry.trim())  e.fleetCountry  = t("signup.step3.err.country");
+    if (!isCanonicalCountry(data.fleetCountry))  e.fleetCountry  = t("signup.step3.err.country");
     setErrors(e); return Object.keys(e).length === 0;
   }
   return (
@@ -335,7 +337,7 @@ function Step3({ data, onChange, onNext, onBack }: { data: FormData; onChange: (
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("signup.step2.postcode")}><input value={data.fleetPostcode} onChange={e => onChange("fleetPostcode", e.target.value)} placeholder={t("signup.step2.postcode.placeholder")} className={inputCls} /></Field>
-          <Field label={t("signup.step2.country")} required error={errors.fleetCountry}><input value={data.fleetCountry} onChange={e => onChange("fleetCountry", e.target.value)} placeholder={t("signup.step2.country.placeholder")} className={inputCls} /></Field>
+          <Field label={t("signup.step2.country")} required error={errors.fleetCountry}><CountrySelect value={data.fleetCountry} onChange={v => onChange("fleetCountry", v)} placeholder={t("signup.step2.country.placeholder")} className={inputCls} /></Field>
         </div>
       </div>
       <div className="flex gap-3">

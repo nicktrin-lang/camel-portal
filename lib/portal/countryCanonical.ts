@@ -79,3 +79,18 @@ export function canonicalCountryName(input: string | null | undefined): string {
     .replace(/[\u0300-\u036f]/g, ""); // strip accents: "espana" (accents removed)
   return ALIASES[key] ?? raw;
 }
+
+// ISO 3166-1 alpha-2 code for each canonical country — used to show the
+// country's name in the viewer's language (Intl.DisplayNames). Same codes as
+// COUNTRY_MAP in the Stripe connect route.
+export const COUNTRY_ISO: Record<(typeof CANONICAL_COUNTRIES)[number], string> = {
+  "United Kingdom": "GB", "Spain": "ES", "Australia": "AU", "United States": "US",
+  "Canada": "CA", "France": "FR", "Germany": "DE", "Italy": "IT", "Netherlands": "NL",
+  "Portugal": "PT", "Ireland": "IE", "New Zealand": "NZ", "Singapore": "SG",
+  "United Arab Emirates": "AE",
+};
+
+/** True when the input normalises to one of the countries we support. */
+export function isCanonicalCountry(input: string | null | undefined): boolean {
+  return (CANONICAL_COUNTRIES as readonly string[]).includes(canonicalCountryName(input));
+}

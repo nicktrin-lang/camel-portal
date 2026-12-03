@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { triggerPartnerLiveRefresh } from "@/lib/portal/triggerPartnerLiveRefresh";
 import { canonicalCountryName } from "@/lib/portal/countryCanonical";
+import CountrySelect from "@/app/components/portal/CountrySelect";
 import { CITIES, citiesByCountry, type CityEntry } from "@/lib/cities";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { currencySymbol } from "@/lib/currency";
@@ -253,7 +254,7 @@ export default function PartnerProfilePage() {
     const city    = item.city || "";
     const province = item.province || "";
     const postcode = item.postcode || "";
-    const country  = item.country  || "";
+    const country  = canonicalCountryName(item.country);
     setProfile(prev => ({
       ...prev,
       address1: addr1    || prev.address1,
@@ -306,7 +307,7 @@ export default function PartnerProfilePage() {
       base_city:      city             || prev.base_city,
       base_province:  item.province    || prev.base_province,
       base_postcode:  item.postcode    || prev.base_postcode,
-      base_country:   item.country     || prev.base_country,
+      base_country:   canonicalCountryName(item.country) || prev.base_country,
       default_currency: item.country ? inferCurrencyFromCountry(item.country) : prev.default_currency,
     }));
   }
@@ -597,7 +598,7 @@ export default function PartnerProfilePage() {
               <TextInput value={profile.postcode} onChange={v => setProfile(prev => ({ ...prev, postcode: v, address: buildAddr(prev.address1, prev.address2, prev.city, prev.province, v, prev.country) }))} placeholder={t("profile.field.postcode.placeholder")} />
             </Field>
             <Field label={t("profile.field.country")}>
-              <TextInput value={profile.country} onChange={v => setProfile(prev => ({ ...prev, country: v, address: buildAddr(prev.address1, prev.address2, prev.city, prev.province, prev.postcode, v), default_currency: inferCurrencyFromCountry(v) }))} placeholder={t("profile.field.country.placeholder")} />
+              <CountrySelect className={inputCls} value={profile.country} onChange={v => setProfile(prev => ({ ...prev, country: v, address: buildAddr(prev.address1, prev.address2, prev.city, prev.province, prev.postcode, v), default_currency: inferCurrencyFromCountry(v) }))} placeholder={t("profile.field.country.placeholder")} />
             </Field>
           </div>
         </SectionCard>
@@ -695,7 +696,7 @@ export default function PartnerProfilePage() {
               <TextInput value={profile.base_postcode} onChange={v => setProfile(prev => ({ ...prev, base_postcode: v, base_address: buildAddr(prev.base_address1, prev.base_address2, prev.base_city, prev.base_province, v, prev.base_country) }))} placeholder={t("profile.field.postcode.placeholder")} />
             </Field>
             <Field label={t("profile.field.country")}>
-              <TextInput value={profile.base_country} onChange={v => setProfile(prev => ({ ...prev, base_country: v, base_address: buildAddr(prev.base_address1, prev.base_address2, prev.base_city, prev.base_province, prev.base_postcode, v) }))} placeholder={t("profile.field.country.placeholder")} />
+              <CountrySelect className={inputCls} value={profile.base_country} onChange={v => setProfile(prev => ({ ...prev, base_country: v, base_address: buildAddr(prev.base_address1, prev.base_address2, prev.base_city, prev.base_province, prev.base_postcode, v) }))} placeholder={t("profile.field.country.placeholder")} />
             </Field>
             <div className="md:col-span-2 grid grid-cols-2 gap-4">
               <Field label={t("profile.field.latitude")}><TextInput value={profile.base_lat} onChange={v => updateField("base_lat", v)} placeholder={t("profile.field.latitude.placeholder")} /></Field>

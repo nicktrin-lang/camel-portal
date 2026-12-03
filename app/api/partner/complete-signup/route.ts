@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { sendApplicationReceivedEmail, sendEmail, countryToEmailLocale } from "@/lib/email";
-import { canonicalCountryName } from "@/lib/portal/countryCanonical";
+import { canonicalCountryName, isCanonicalCountry } from "@/lib/portal/countryCanonical";
 import { trackProspect } from "@/lib/outreach/trackProspect";
 import { portalBaseUrl } from "@/lib/portalBaseUrl";
 import { TERMS_VERSION } from "@/lib/portal/partnerTerms";
@@ -74,7 +74,9 @@ export async function POST(req: Request) {
     const baseCity     = String(body?.baseCity     || "").trim();
     const baseProvince = String(body?.baseProvince || "").trim();
     const basePostcode = String(body?.basePostcode || "").trim();
-    const baseCountry  = canonicalCountryName(body?.baseCountry);
+    // The fleet country was a free-text box and once stored a province
+    // ("Catania"). If it isn't a country we recognise, use the business country.
+    const baseCountry  = isCanonicalCountry(body?.baseCountry) ? canonicalCountryName(body?.baseCountry) : country;
     const baseLat      = parseCoordinate(body?.baseLat, "lat");
     const baseLng      = parseCoordinate(body?.baseLng, "lng");
     const addressLat   = parseCoordinate(body?.addressLat, "lat");
@@ -96,6 +98,8 @@ export async function POST(req: Request) {
     if (!province)    return NextResponse.json({ error: "Province / State is required." },        { status: 400 });
     if (!postcode)    return NextResponse.json({ error: "Postcode is required." },                { status: 400 });
     if (!country)     return NextResponse.json({ error: "Country is required." },                 { status: 400 });
+    if (!isCanonicalCountry(country))
+                      return NextResponse.json({ error: "Please choose your country from the list." }, { status: 400 });
 
     // Derive default email locale from the partner's country. This is only a
     // default — the partner can override it later in account settings
