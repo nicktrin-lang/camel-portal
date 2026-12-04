@@ -27,6 +27,17 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
+## 👥 Visitor counter = single source of unique visitors (4 Dec 2026, PR pending, both repos)
+Nick's decision: each site's own `site_visits` counter is THE unique-visitor number; the daily email,
+Pulse and Launchelo all show it. GA4 (cookie consent) showed 0–1 on days with 8+ real visitors.
+- Fix: bots running JS rendered the 404 page for the IndexNow key files before those existed and the
+  beacon counted them. Now only HTML pages that answered 200 count: `isPagePath` filter + 404s never
+  send a view. Old rows are filtered by path at read time.
+- New `GET /api/pulse/v1/visitors?from&to` on both sites, Ed25519-signed by Pulse, no secret.
+- `visitor` is a per-DAY hash (privacy, by design), so a range's unique visitors = distinct
+  person-days, not people. Pulse told.
+- Cloudflare beacon (#172) and IndexNow key files (#173, customer #150) MERGED + verified live 4 Dec.
+
 ## 📊 Daily numbers email (2 Dec 2026, #168–#170 MERGED)
 `/api/cron/daily-numbers` (06:00 UTC) emails yesterday's numbers (a Madrid day) to `CAMEL_ADMIN_EMAILS`:
 customers + requests (incl. requests with **no partner in range** = lost demand), bookings, money per

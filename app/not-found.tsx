@@ -2,8 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect } from "react";
+import { markNotFound } from "@/app/components/VisitBeacon";
 
 export default function GlobalNotFoundPage() {
+  useEffect(() => { markNotFound(); }, []);
   return (
     <div className="min-h-screen bg-white flex flex-col">
 
