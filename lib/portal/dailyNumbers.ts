@@ -3,6 +3,7 @@ import { computeLiveReadiness } from "@/lib/portal/computeLiveReadiness";
 import { formatMoney, isCurrency } from "@/lib/currency";
 import { isHumanClick, isTestAddress } from "@/lib/outreach/humanClick";
 import { DAILY_LIMIT } from "@/lib/outreach/outreachEmail";
+import { isPagePath, VISITS_STARTED } from "@/lib/visits/visitorCounts";
 
 // The daily numbers email: yesterday (a Madrid calendar day) across the customer site
 // (camel-global.com) and the portal. Sent by /api/cron/daily-numbers. Internal, so English.
@@ -96,8 +97,10 @@ export function visitorStats(rows: any[], start: Date, end: Date, last7: string[
 }
 async function readVisits(db: Db, from: Date, to: Date) {
   try {
-    return await readAll(db, "site_visits", "id, site, visitor, path, locale, country, mobile, signed_in, referrer, created_at",
+    // Same counting rule as the Pulse endpoint (lib/visits/visitorCounts.ts), so the numbers match.
+    const rows = await readAll(db, "site_visits", "id, site, visitor, path, locale, country, mobile, signed_in, referrer, created_at",
       (q) => q.gte("created_at", from.toISOString()).lt("created_at", to.toISOString()));
+    return rows.filter((r) => isPagePath(r.path));
   } catch {
     return null; // SITE_VISITS_SCHEMA.sql not applied yet
   }
@@ -255,8 +258,6 @@ function section(title: string, rows: [string, string | number, boolean?][]) {
 }
 const list = (pairs: [string, number][], empty = "None") => (pairs.length ? pairs.map(([k, n]) => [k, n] as [string, number]) : [[empty, "–"] as [string, string]]);
 
-/** site_visits started recording on this Madrid day; earlier days show "–", not 0. */
-const VISITS_STARTED = "2026-12-02";
 const sub = (title: string) => `<p style="margin:14px 0 2px;font-size:13px;font-weight:700;color:#888">${esc(title)}</p>`;
 const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
 
