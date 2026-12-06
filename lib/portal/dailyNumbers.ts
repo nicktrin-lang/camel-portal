@@ -4,6 +4,7 @@ import { formatMoney, isCurrency } from "@/lib/currency";
 import { isHumanClick, isTestAddress } from "@/lib/outreach/humanClick";
 import { DAILY_LIMIT } from "@/lib/outreach/outreachEmail";
 import { isPagePath, VISITS_STARTED } from "@/lib/visits/visitorCounts";
+import { fetchAiSpend, type AiSpend } from "@/lib/portal/aiSpend";
 
 // The daily numbers email: yesterday (a Madrid calendar day) across the customer site
 // (camel-global.com) and the portal. Sent by /api/cron/daily-numbers. Internal, so English.
@@ -132,6 +133,8 @@ export async function computeDailyNumbers(db: Db, day?: string) {
     db.from("outreach_autosend").select("enabled").eq("id", 1).maybeSingle().then((r: any) => r.data),
   ]);
   const visits = await readVisits(db, weekStart, end);
+  // Cost Control counts UTC days; ours is the Madrid day, an hour apart. Same date, UTC.
+  const aiSpend = await fetchAiSpend(ymd);
 
   // Leave out Camel's own accounts.
   const adminIds = new Set(admins.map((a: any) => a.id));
@@ -172,6 +175,7 @@ export async function computeDailyNumbers(db: Db, day?: string) {
 
   return {
     day: ymd,
+    aiSpend,
     visitors: visits && {
       customer: visitorStats(visits.filter((v) => v.site === "customer"), start, end, last7),
       portal: visitorStats(visits.filter((v) => v.site === "portal"), start, end, last7),
@@ -319,6 +323,16 @@ function frame(opts: { logoUrl: string; siteUrl: string; siteLabel: string; titl
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** Both sites share one Anthropic key, so the same combined figure goes in both emails. */
+function aiSpendBlock(a: AiSpend) {
+  const label = "Camel AI spend, both sites (shared key)";
+  const value = a.status === "ok"
+    ? (a.final ? `£${a.gbp.toFixed(2)}` : `£${a.gbp.toFixed(2)} (not final yet)`)
+    : a.status === "not-configured" ? "Not set up yet" : "Couldn't read Cost Control";
+  return section("AI spend (Anthropic)", [[label, value, a.status === "error"]])
+    + `<p style="margin:6px 0 0;font-size:12px;color:#999">From Cost Control, billed by the provider, for the UTC day (an hour off the Madrid day above).</p>`;
+}
+
 const notSetUp = section("Visitors", [["Not set up yet: run SITE_VISITS_SCHEMA.sql", "–"]]);
 
 /** Two emails: one for camel-global.com (customers, bookings, money), one for the portal (partners, outreach). */
@@ -364,7 +378,8 @@ export function renderDailyNumbersEmails(n: DailyNumbers, logoUrl: string) {
           ["Bookings on payout hold", n.money.onHold, n.money.onHold > 0],
           ["Chargeback debt outstanding", n.money.chargebackDebt, n.money.chargebackDebt !== "0"],
         ])
-        + section("Requests by country, last 7 days", list(n.requests.byCountry)),
+        + section("Requests by country, last 7 days", list(n.requests.byCountry))
+        + aiSpendBlock(n.aiSpend),
     }),
   };
 
@@ -399,7 +414,8 @@ export function renderDailyNumbersEmails(n: DailyNumbers, logoUrl: string) {
         ])
         + section("Outreach sent by country", list(o.sentByCountry, "Nothing sent"))
         + section("Outreach queue by country", list(o.queuedByCountry, "Queue empty"))
-        + section("Approved partners by country", list(n.partners.byCountry)),
+        + section("Approved partners by country", list(n.partners.byCountry))
+        + aiSpendBlock(n.aiSpend),
     }),
   };
 
