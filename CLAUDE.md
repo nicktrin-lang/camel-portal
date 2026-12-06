@@ -249,7 +249,7 @@ or any code comment as current.
 |---|---|
 | `0 8 1 * *` | `/api/cron/monthly-payout` |
 | `0 10 * * *` | `/api/cron/review-reminder` |
-| `0 6 * * *` | `/api/cron/daily-numbers` (yesterday's numbers as **two** emails to `CAMEL_ADMIN_EMAILS`: camel-global.com and the partner portal; built in `lib/portal/dailyNumbers.ts`; `?preview=1` / `?preview=portal` returns the HTML) |
+| `0 6 * * *` | `/api/cron/daily-numbers` (yesterday's numbers as **two** emails to `CAMEL_ADMIN_EMAILS`: camel-global.com and the partner portal; built in `lib/portal/dailyNumbers.ts`; both carry one combined Camel AI spend figure from Cost Control via `lib/portal/aiSpend.ts`, signed with `CC_SITE_KEY` (Ed25519 JWK, key id `camel-1`, production only); `?preview=1` / `?preview=portal` returns the HTML) |
 | `0 9 * * *` | `/api/cron/onboarding-reminder` (48h approval resend) |
 | `0 7,8 * * 1-5` | `/api/cron/outreach-autosend` (two entries; sends once at 09:00 Madrid when switched on) |
 

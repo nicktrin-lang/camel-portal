@@ -27,7 +27,16 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
-## 👥 Visitor counter = single source of unique visitors (4 Dec 2026, PR pending, both repos)
+## 🤖 AI spend in the daily emails (6 Dec 2026, PR pending)
+Both daily emails show one combined "Camel AI spend" (GBP, UTC day) from Cost Control's signed
+read-only route (`lib/portal/aiSpend.ts`). Both sites share the one Anthropic key (camel-production,
+used only by the signed-in chat widgets), so it can't be split per site without a key per site (Nick's
+call). `CC_SITE_KEY` (private Ed25519 JWK, key id camel-1) is set in Vercel production; the public half
+is registered with Cost Control. No local copy kept: to rotate, make a new pair and re-register.
+Spend has been £0 since 7 Jul 2026 (genuine per Cost Control). Worth a signed-in chat test to be sure the
+key still works.
+
+## 👥 Visitor counter = single source of unique visitors (4 Dec 2026, #174 + customer #151 MERGED, live, Pulse connected, both repos)
 Nick's decision: each site's own `site_visits` counter is THE unique-visitor number; the daily email,
 Pulse and Launchelo all show it. GA4 (cookie consent) showed 0–1 on days with 8+ real visitors.
 - Fix: bots running JS rendered the 404 page for the IndexNow key files before those existed and the
