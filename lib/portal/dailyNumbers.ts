@@ -3,7 +3,7 @@ import { computeLiveReadiness } from "@/lib/portal/computeLiveReadiness";
 import { formatMoney, isCurrency } from "@/lib/currency";
 import { isHumanClick, isTestAddress } from "@/lib/outreach/humanClick";
 import { DAILY_LIMIT } from "@/lib/outreach/outreachEmail";
-import { isPagePath, VISITS_STARTED } from "@/lib/visits/visitorCounts";
+import { isCountedRow, VISITS_STARTED } from "@/lib/visits/visitorCounts";
 import { fetchAiSpend, type AiSpend } from "@/lib/portal/aiSpend";
 
 // The daily numbers email: yesterday (a Madrid calendar day) across the customer site
@@ -71,8 +71,8 @@ function tally(values: string[]) {
 }
 
 // ── Visitors (site_visits, SITE_VISITS_SCHEMA.sql) ──
-// `visitor` is a per-day hash, so a person is one visitor per day: "last 7 days" is visitors
-// per day, not unique people across the week.
+// Rules v2 (lib/visits/visitorCounts.ts): `visitor` is one anonymous person over ~13 months,
+// counted only for engaged page views, so the 7-day figure is distinct people across the week.
 export function visitorStats(rows: any[], start: Date, end: Date, last7: string[]) {
   const day = rows.filter((r) => within(r.created_at, start, end)).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const first = new Map<string, any>();
@@ -87,6 +87,7 @@ export function visitorStats(rows: any[], start: Date, end: Date, last7: string[
   return {
     visitors: first.size,
     pageViews: day.length,
+    week: new Set(rows.map((r) => r.visitor)).size,
     mobile: mobile.size,
     signedIn: signedIn.size,
     perDay: last7.map((d) => ({ day: d, n: new Set(rows.filter((r) => madridYmd(new Date(r.created_at)) === d).map((r) => r.visitor)).size })),
@@ -101,7 +102,7 @@ async function readVisits(db: Db, from: Date, to: Date) {
     // Same counting rule as the Pulse endpoint (lib/visits/visitorCounts.ts), so the numbers match.
     const rows = await readAll(db, "site_visits", "id, site, visitor, path, locale, country, mobile, signed_in, referrer, created_at",
       (q) => q.gte("created_at", from.toISOString()).lt("created_at", to.toISOString()));
-    return rows.filter((r) => isPagePath(r.path));
+    return rows.filter((r) => isCountedRow(r));
   } catch {
     return null; // SITE_VISITS_SCHEMA.sql not applied yet
   }
@@ -286,12 +287,13 @@ function weekChart(title: string, days: { day: string; n: number }[], countedFro
 
 function visitorBlock(v: ReturnType<typeof visitorStats>, day: string) {
   if (day < VISITS_STARTED) {
-    return section("Visitors (real people, no bots)", [["Not counted yet: counting started on 2 Dec 2026", "–"]]);
+    return section("Visitors (real people, no bots)", [[`Not counted yet: counting (rules v2) starts on ${new Date(`${VISITS_STARTED}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`, "–"]]);
   }
   const pairs = (p: [string, number][]) => (p.length ? p : [["None", 0] as [string, number]]);
-  return section("Visitors (real people, no bots)", [
+  return section("Visitors (real people, engaged, no bots)", [
     ["Unique visitors", v.visitors],
-    ["Page views", v.pageViews],
+    ["Page views (engaged)", v.pageViews],
+    ["Unique visitors, last 7 days", v.week],
     ["On mobile", v.mobile],
     ["Signed in while visiting", v.signedIn],
   ]) + weekChart("Visitors per day, last 7 days", v.perDay, VISITS_STARTED)
