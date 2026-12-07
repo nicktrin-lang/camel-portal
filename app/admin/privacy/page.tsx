@@ -135,7 +135,7 @@ export default function AdminPrivacyPage() {
             We use cookies for essential site functionality and, with your consent, for analytics.
             See our <a href="/admin/cookies" className="text-[#ff7a00] hover:underline">Cookie Policy</a> for full details.
           </p>
-          <p className="mt-3 text-sm font-bold text-black/70">We also count visits ourselves without cookies: nothing is stored on your device and we don&apos;t keep your IP address. The Cookie Policy explains what we record.</p>
+          <p className="mt-3 text-sm font-bold text-black/70">We also count visits ourselves: your browser keeps a random anonymous ID so each person is counted once. We don&apos;t keep your IP address, and you can opt out on the Cookie Policy page, which explains what we record.</p>
         </div>
 
         <div className="bg-white p-8">

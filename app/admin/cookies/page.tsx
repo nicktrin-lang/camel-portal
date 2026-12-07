@@ -1,3 +1,5 @@
+import CountingOptOut from "@/app/components/CountingOptOut";
+
 const EFFECTIVE_DATE = "1 April 2026";
 
 export default function AdminCookiesPage() {
@@ -69,12 +71,13 @@ export default function AdminCookiesPage() {
 
           <div className="mt-4 overflow-hidden">
             <div className="bg-black px-5 py-3 flex items-center gap-3">
-              <span className="inline-block bg-white px-3 py-0.5 text-xs font-black text-black">No cookie</span>
-              <span className="text-sm font-bold text-white">Always on, nothing is stored on your device</span>
+              <span className="inline-block bg-white px-3 py-0.5 text-xs font-black text-black">Anonymous ID</span>
+              <span className="text-sm font-bold text-white">On, you can opt out</span>
             </div>
             <div className="bg-[#f0f0f0] px-5 py-4">
               <p className="text-sm font-black text-black">Our own visit counter</p>
-              <p className="text-sm font-bold text-black/60 mt-1">We count page views ourselves so we know how many people visit. Nothing is stored on your device. For each page view we record the page, the site language, your country, whether you&apos;re on a mobile and whether you&apos;re signed in, with a code that changes every day and can&apos;t identify you or be turned back into your IP address. We don&apos;t keep your IP address. These records are deleted after about 13 months.</p>
+              <p className="text-sm font-bold text-black/60 mt-1">We count visits ourselves so we know how many real people use the site. To count each person once, your browser keeps a random anonymous ID (it isn&apos;t a cookie and is never sent to anyone else). We only count a page once you&apos;ve actually looked at it for a couple of seconds. For each counted page we record the page, the site language, your country, whether you&apos;re on a mobile and whether you&apos;re signed in. We don&apos;t keep your IP address, and the ID can&apos;t be linked to you. The ID is replaced after 13 months and the records are deleted after about 13 months. You can opt out below: then nothing is kept on your device and you aren&apos;t counted.</p>
+              <CountingOptOut counted="Your visits are counted anonymously." optedOut="You&apos;ve opted out: your visits aren&apos;t counted." optOut="Don&apos;t count my visits" optIn="Count my visits again" />
               <p className="text-sm font-bold text-black/60 mt-2">We also use Cloudflare Web Analytics, which counts visits without cookies or fingerprinting and stores nothing on your device.</p>
             </div>
           </div>
