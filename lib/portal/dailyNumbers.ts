@@ -5,6 +5,7 @@ import { isHumanClick, isTestAddress } from "@/lib/outreach/humanClick";
 import { DAILY_LIMIT } from "@/lib/outreach/outreachEmail";
 import { isCountedRow, VISITS_STARTED } from "@/lib/visits/visitorCounts";
 import { fetchAiSpend, type AiSpend } from "@/lib/portal/aiSpend";
+import { cleanAcquisition, describeAcquisition, sourceName } from "@/lib/acquisition";
 
 // The daily numbers email: yesterday (a Madrid calendar day) across the customer site
 // (camel-global.com) and the portal. Sent by /api/cron/daily-numbers. Internal, so English.
@@ -152,6 +153,18 @@ export async function computeDailyNumbers(db: Db, day?: string) {
   const reqWeek = realRequests.filter((r) => within(r.created_at, weekStart, end));
   const matchedRequests = new Set(matches.map((m) => m.request_id));
   const bidRequests = new Set(bids.map((b) => b.request_id));
+  // How they found us (customer_requests.acquisition, CUSTOMER_REQUEST_ACQUISITION_SCHEMA.sql).
+  // Read on its own, so the email still goes out if the column isn't there yet.
+  const acq = new Map<string, any>();
+  try {
+    const ids = reqWeek.map((r) => r.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data, error } = await db.from("customer_requests")
+        .select("id, job_number, pickup_address, vehicle_category_name, acquisition").in("id", ids.slice(i, i + 200));
+      if (error) throw new Error(error.message);
+      for (const row of data || []) acq.set(row.id, row);
+    }
+  } catch { /* column not added yet */ }
   const requestsPerDay = last7.map((d) => ({ day: d, n: realRequests.filter((r) => madridYmd(new Date(r.created_at)) === d).length }));
 
   // ── Bookings & money ──
@@ -195,6 +208,19 @@ export async function computeDailyNumbers(db: Db, day?: string) {
       gotBid: reqDay.filter((r) => bidRequests.has(r.id)).length,
       bidsReceived: bids.filter((b) => within(b.created_at, start, end) && realRequestIds.has(b.request_id)).length,
       byCountry: tally(reqWeek.map((r) => countryOf(r.pickup_address))),
+      list: reqDay.map((r) => {
+        const row = acq.get(r.id);
+        return {
+          job: row?.job_number ? `#${row.job_number}` : "",
+          what: [String(r.pickup_address || "").split(",")[0], row?.vehicle_category_name].filter(Boolean).join(", "),
+          partner: matchedRequests.has(r.id),
+          foundUs: describeAcquisition(cleanAcquisition(row?.acquisition)),
+        };
+      }),
+      sourcesWeek: tally(reqWeek.map((r) => {
+        const a = cleanAcquisition(acq.get(r.id)?.acquisition);
+        return a ? sourceName(a.first) : "Not recorded";
+      })),
     },
     bookings: {
       new: booked.length,
@@ -335,6 +361,16 @@ function aiSpendBlock(a: AiSpend) {
     + `<p style="margin:6px 0 0;font-size:12px;color:#999">From Cost Control, billed by the provider, for the UTC day (an hour off the Madrid day above).</p>`;
 }
 
+/** Each of the day's requests: where, what, whether a partner got it, and how they found us. */
+function requestList(items: { job: string; what: string; partner: boolean; foundUs: string }[]) {
+  if (!items.length) return "";
+  return `<h2 style="margin:28px 0 6px;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:${ORANGE};font-weight:800">The day's requests</h2>`
+    + items.map((r) => `<div style="border-top:1px solid #eee;padding:9px 0;font-size:15px;color:#333">
+      <div><strong>${esc(r.job)}</strong> ${esc(r.what)} <span style="font-weight:700;color:${r.partner ? "#1e8e3e" : "#c0392b"}">· ${r.partner ? "sent to a partner" : "no partner in range"}</span></div>
+      <div style="font-size:13px;color:#777;margin-top:2px">Found us via: ${esc(r.foundUs)}</div>
+    </div>`).join("");
+}
+
 const notSetUp = section("Visitors", [["Not set up yet: run SITE_VISITS_SCHEMA.sql", "–"]]);
 
 /** Two emails: one for camel-global.com (customers, bookings, money), one for the portal (partners, outreach). */
@@ -380,6 +416,8 @@ export function renderDailyNumbersEmails(n: DailyNumbers, logoUrl: string) {
           ["Bookings on payout hold", n.money.onHold, n.money.onHold > 0],
           ["Chargeback debt outstanding", n.money.chargebackDebt, n.money.chargebackDebt !== "0"],
         ])
+        + requestList(n.requests.list)
+        + section("How requests found us, last 7 days (first arrival)", list(n.requests.sourcesWeek))
         + section("Requests by country, last 7 days", list(n.requests.byCountry))
         + aiSpendBlock(n.aiSpend),
     }),

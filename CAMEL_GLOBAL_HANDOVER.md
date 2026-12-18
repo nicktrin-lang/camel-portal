@@ -27,6 +27,17 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
+## 🧭 How customers found us + admin email per request (18 Dec 2026, portal + customer PRs pending)
+- Customer site keeps the first arrival (referrer host, landing page, utm, ad click id) and the latest
+  outside arrival for 30 days (`lib/firstTouch.ts`, respects the counting opt-out) and sends them with every
+  booking request → `customer_requests.acquisition` (**run `CUSTOMER_REQUEST_ACQUISITION_SCHEMA.sql` first**).
+- Daily customer email: "The day's requests" (where, vehicle, partner or not, found us via) and a 7-day
+  sources tally. The [Admin] new-request email (customer #153) shows the same "Found us via" line.
+- Partners ARE emailed on match (route code unchanged). No real request has matched a partner yet, so no
+  partner email was due. Proof test: a Standard Saloon request at Valencia Airport matches only Nick's test partners.
+- Local `next dev` (Turbopack) fails on Google Fonts' new `/l/font?kit=` URLs; `next dev --webpack` works.
+  The same error failed one portal production build on 4 Dec (a redeploy passed).
+
 ## 👥 Visitor counter rules v2: real, unique people only (7 Dec 2026, PR pending, both repos)
 Nick's decision via Pulse (contract v2, `~/Pulse/docs/handoff/visitor-counter.md`). Replaces the
 daily-rotating hash:
