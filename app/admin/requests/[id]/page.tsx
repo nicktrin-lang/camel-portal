@@ -46,9 +46,20 @@ type BidRow = {
   partner_address: string | null;
 };
 
+type MatchRow = {
+  partner_user_id: string;
+  partner_company_name: string | null;
+  partner_email: string | null;
+  matched_at: string;
+  notified_at: string | null;
+  notify_email_id: string | null;
+  notify_error: string | null;
+};
+
 type ResponseShape = {
   request: RequestData;
   bids: BidRow[];
+  matches?: MatchRow[];
 };
 
 function fmtDateTime(value?: string | null) {
@@ -189,6 +200,42 @@ export default function AdminRequestDetailPage({
           <Field label="Notes"            value={req.notes} />
           <Field label="Status"           value={req.status} />
         </div>
+      </div>
+
+      {/* Partners sent this request + their email log */}
+      <div className="border border-black/10 bg-white p-6 md:p-8">
+        <h2 className="text-xl font-black uppercase tracking-widest text-black">Partners Sent This Request</h2>
+        {!data.matches?.length ? (
+          <p className="mt-4 text-black/50">No live partner in range had this vehicle, so nobody was sent this request.</p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs font-black uppercase tracking-widest text-black/40">
+                  <th className="py-2 pr-4">Partner</th><th className="py-2 pr-4">Email address</th><th className="py-2 pr-4">Matched</th><th className="py-2">Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.matches.map((m) => (
+                  <tr key={m.partner_user_id} className="border-t border-black/10">
+                    <td className="py-3 pr-4 font-black text-black">{m.partner_company_name || "Partner"}</td>
+                    <td className="py-3 pr-4 text-black/70">{m.partner_email || "—"}</td>
+                    <td className="py-3 pr-4 text-black/70">{fmtDateTime(m.matched_at)}</td>
+                    <td className="py-3">
+                      {m.notified_at ? (
+                        <span className="font-black text-green-700" title={m.notify_email_id ? `Resend id ${m.notify_email_id}` : undefined}>✓ Sent {fmtDateTime(m.notified_at)}</span>
+                      ) : m.notify_error ? (
+                        <span className="font-black text-red-700">✗ {m.notify_error}</span>
+                      ) : (
+                        <span className="text-black/40">Not recorded (before 18 Dec 2026)</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Bids */}

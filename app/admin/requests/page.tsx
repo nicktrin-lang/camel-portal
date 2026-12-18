@@ -20,7 +20,18 @@ type AdminRequestRow = {
   created_at: string;
   bid_count: number;
   has_accepted_bid: boolean;
+  partners_matched?: number;
+  partners_emailed?: number;
+  partner_emails_failed?: number;
 };
+
+/** "4/4", "3/4 · 1 failed", "0 in range" — partners emailed about this request. */
+function emailedLabel(r: { partners_matched?: number; partners_emailed?: number; partner_emails_failed?: number }) {
+  const m = r.partners_matched || 0, s = r.partners_emailed || 0, f = r.partner_emails_failed || 0;
+  if (!m) return "0 in range";
+  if (!s && !f) return `${m} matched · not recorded`; // matched before the email log began (18 Dec 2026)
+  return `${s}/${m}${f ? ` · ${f} failed` : ""}`;
+}
 
 const PAGE_SIZE = 10;
 
@@ -136,7 +147,7 @@ export default function AdminRequestsPage() {
       "Created At", "Customer", "Customer Email",
       "Pickup Address", "Dropoff Address", "Pickup At", "Dropoff At",
       "Duration", "Passengers", "Suitcases", "Hand Luggage",
-      "Vehicle Category", "Bid Count", "Has Accepted Bid", "Status",
+      "Vehicle Category", "Partners Emailed", "Bid Count", "Has Accepted Bid", "Status",
     ];
     const exportRows = filtered.map(r => [
       fmtDate(r.created_at), r.customer_name || "", r.customer_email || "",
@@ -145,7 +156,7 @@ export default function AdminRequestsPage() {
       fmtDuration(r.journey_duration_minutes),
       r.passengers, r.suitcases, r.hand_luggage,
       r.vehicle_category_name || "",
-      r.bid_count, r.has_accepted_bid ? "Yes" : "No", r.status,
+      emailedLabel(r), r.bid_count, r.has_accepted_bid ? "Yes" : "No", r.status,
     ]);
     const blob = buildXls([{ name: "Requests", headers, rows: exportRows }]);
     downloadBlob(blob, `camel-admin-requests-${dateStr}.xls`);
@@ -238,15 +249,16 @@ export default function AdminRequestsPage() {
                 <th className="px-4 py-3 text-left text-xs font-black uppercase tracking-widest">Pickup Time</th>
                 <th className="px-4 py-3 text-left text-xs font-black uppercase tracking-widest">Duration</th>
                 <th className="px-4 py-3 text-left text-xs font-black uppercase tracking-widest">Vehicle</th>
+                <th className="px-4 py-3 text-left text-xs font-black uppercase tracking-widest">Emailed</th>
                 <th className="px-4 py-3 text-left text-xs font-black uppercase tracking-widest">Bids</th>
                 <th className="px-4 py-3 text-left text-xs font-black uppercase tracking-widest">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-black/5">
               {loading ? (
-                <tr><td colSpan={9} className="px-4 py-5 text-black/50">Loading…</td></tr>
+                <tr><td colSpan={10} className="px-4 py-5 text-black/50">Loading…</td></tr>
               ) : visible.length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-5 text-black/50">No requests found.</td></tr>
+                <tr><td colSpan={10} className="px-4 py-5 text-black/50">No requests found.</td></tr>
               ) : visible.map((row, i) => (
                 <tr key={row.id} onClick={() => router.push(`/admin/requests/${row.id}`)}
                   className={`cursor-pointer transition-colors hover:bg-[#f0f0f0] ${i % 2 === 0 ? "bg-white" : "bg-[#fafafa]"}`}>
@@ -257,6 +269,7 @@ export default function AdminRequestsPage() {
                   <td className="px-4 py-4 text-black/70">{fmtDateTime(row.pickup_at)}</td>
                   <td className="px-4 py-4 text-black/70">{fmtDuration(row.journey_duration_minutes)}</td>
                   <td className="px-4 py-4 text-black/70">{row.vehicle_category_name || "Any"}</td>
+                  <td className={`px-4 py-4 font-black ${row.partner_emails_failed ? "text-red-700" : row.partners_matched ? "text-black" : "text-black/40"}`}>{emailedLabel(row)}</td>
                   <td className="px-4 py-4 font-black text-black">{row.bid_count}</td>
                   <td className="px-4 py-4">
                     <span className={`inline-flex px-3 py-1 text-xs font-black uppercase tracking-widest capitalize ${statusPillClasses(row.status, row.has_accepted_bid)}`}>
