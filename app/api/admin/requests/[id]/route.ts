@@ -109,10 +109,42 @@ export async function GET(
       };
     });
 
+    // Partners this request was sent to, and whether each "new request" email went out
+    // (request_partner_matches.notified_at / notify_email_id / notify_error, written by
+    // camel-customer's request route; PARTNER_NOTIFY_LOG_SCHEMA.sql).
+    const { data: matchRows } = await db
+      .from("request_partner_matches")
+      .select("partner_user_id, created_at, notified_at, notify_email_id, notify_error")
+      .eq("request_id", id)
+      .order("created_at", { ascending: true });
+    const matchIds = Array.from(new Set((matchRows || []).map((m: any) => String(m.partner_user_id))));
+    let matchNames = new Map<string, { company: string | null; email: string | null }>();
+    if (matchIds.length) {
+      const [{ data: mp }, { data: ma }] = await Promise.all([
+        db.from("partner_profiles").select("user_id, company_name").in("user_id", matchIds),
+        db.from("partner_applications").select("user_id, email").in("user_id", matchIds),
+      ]);
+      const emails = new Map((ma || []).map((a: any) => [String(a.user_id), a.email ?? null]));
+      matchNames = new Map(matchIds.map((uid) => [uid, {
+        company: (mp || []).find((p: any) => String(p.user_id) === uid)?.company_name ?? null,
+        email: emails.get(uid) ?? null,
+      }]));
+    }
+    const matches = (matchRows || []).map((m: any) => ({
+      partner_user_id: m.partner_user_id,
+      partner_company_name: matchNames.get(String(m.partner_user_id))?.company ?? null,
+      partner_email: matchNames.get(String(m.partner_user_id))?.email ?? null,
+      matched_at: m.created_at,
+      notified_at: m.notified_at,
+      notify_email_id: m.notify_email_id,
+      notify_error: m.notify_error,
+    }));
+
     return NextResponse.json(
       {
         request: requestRow,
         bids: bidRows,
+        matches,
       },
       { status: 200 }
     );

@@ -27,7 +27,18 @@ LATEST SESSION — 2026-11-12  (read this first)
 Outreach funnel tracking · blank maps fixed · customer GA4 booking funnel · 9 Seater Van +
 Cargo Van · passengers up to 16. Partners are now arriving from the outreach emails.
 
-## 🧭 How customers found us + admin email per request (18 Dec 2026, portal + customer PRs pending)
+## 📬 Partner email log (18 Dec 2026)
+Every "new booking request in your area" email is logged on its `request_partner_matches` row
+(`notified_at` + `notify_email_id`, or `notify_error`; `PARTNER_NOTIFY_LOG_SCHEMA.sql`, applied; customer #155).
+Visible in admin: **Requests list → "Emailed" column** (4/4, 3/4 · 1 failed, 0 in range) and **request page →
+"Partners sent this request"** (partner, address, ✓ sent time or ✗ error). The [Admin] new-request email
+shows the same ✓/✗. Matches before 18 Dec show "not recorded": there was no log then.
+- Lesson: customer #153 was merged before its second commit was pushed, so "how they found us" missed
+  main until #155. Check `git show origin/main:<file>` after a merge when a PR got late commits.
+- Font: both repos now bundle Plus Jakarta Sans (`app/fonts`, portal #178 / customer #154); builds no
+  longer fetch Google Fonts.
+
+## 🧭 How customers found us + admin email per request (18 Dec 2026, MERGED: portal #177, customer #153 + #155)
 - Customer site keeps the first arrival (referrer host, landing page, utm, ad click id) and the latest
   outside arrival for 30 days (`lib/firstTouch.ts`, respects the counting opt-out) and sends them with every
   booking request → `customer_requests.acquisition` (**run `CUSTOMER_REQUEST_ACQUISITION_SCHEMA.sql` first**).

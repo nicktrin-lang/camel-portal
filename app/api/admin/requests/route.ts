@@ -82,8 +82,25 @@ export async function GET() {
       }
     }
 
+    // Partner email log per request (PARTNER_NOTIFY_LOG_SCHEMA.sql).
+    const { data: matchRows } = await db
+      .from("request_partner_matches")
+      .select("request_id, notified_at, notify_error");
+    const emailed = new Map<string, { matched: number; sent: number; failed: number }>();
+    for (const m of matchRows || []) {
+      const k = String((m as any).request_id);
+      const e = emailed.get(k) || { matched: 0, sent: 0, failed: 0 };
+      e.matched += 1;
+      if ((m as any).notified_at) e.sent += 1;
+      else if ((m as any).notify_error) e.failed += 1;
+      emailed.set(k, e);
+    }
+
     const rows = (requests || []).map((row: any) => ({
       ...row,
+      partners_matched: emailed.get(row.id)?.matched || 0,
+      partners_emailed: emailed.get(row.id)?.sent || 0,
+      partner_emails_failed: emailed.get(row.id)?.failed || 0,
       bid_count: bidCountByRequest.get(row.id) || 0,
       has_accepted_bid: (acceptedCountByRequest.get(row.id) || 0) > 0,
     }));
